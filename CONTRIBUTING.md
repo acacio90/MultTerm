@@ -1,7 +1,17 @@
 # Como contribuir
 
 Obrigado pelo interesse no MultTerm! Este guia junta o padrão de commits, branches, PRs, testes e
-versões do projeto. Issues, PRs e mensagens de commit são escritos em português.
+versões do projeto. Issues, PRs e mensagens de commit do projeto são escritos em português, mas
+contribuições em inglês também são bem-vindas: abra a issue ou o PR no idioma que preferir.
+
+> **English:** contributions in English are welcome. Open issues and pull requests in English if you
+> prefer; the steps below (branch from `develop`, Conventional Commits, PR against `develop`) are
+> the same.
+
+Para começar, as issues marcadas com
+[`good first issue`](https://github.com/acacio90/MultTerm/labels/good%20first%20issue) são
+pequenas e bem delimitadas. Os modelos de issue (bug e recurso) e de PR já trazem os campos que
+este guia pede.
 
 ## Ambiente
 
@@ -132,7 +142,7 @@ versão do meio (0.x.0), só correções sobem o patch (0.x.y) e mudança incomp
    `npm run release` no Windows e no Linux (usa o login do `gh` ou `GH_TOKEN`, recusa versões já
    publicadas e avisa se falta a outra plataforma); `node scripts/release.mjs --dry-run` só confere.
 4. Confira os arquivos do rascunho, escreva as notas e publique. Os apps instalados encontram a
-   versão nova em **Ajuda → Buscar atualizações**.
+   versão nova em **Ajuda → Verificar atualizações**.
 5. Feche o milestone da versão e volte para `develop`.
 
 ## Dependências (Dependabot)
