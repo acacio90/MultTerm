@@ -1,4 +1,4 @@
-import { buildToolPanel, TOOL_TITLES } from './tools.js';
+import { buildToolPanel, toolTitleKey } from './tools.js';
 import { initI18n, onLanguageChange, t as tr } from './i18n.js';
 
 // Interface: árvore de sessões + formulário de edição + abas de terminal.
@@ -2084,8 +2084,9 @@ function newSessionFrom({ name, host, type }) {
 function openToolTab(kind, target) {
   // Uma aba de VPN e uma de servidores (o estado é único).
   if (kind === 'vpn' || kind === 'servers' || kind === 'agent') for (const t of tabsById.values()) if (t.kind === kind) closeTab(t);
-  const tab = createTab({ title: TOOL_TITLES[kind], panelClass: 'tool-panel' });
+  const tab = createTab({ title: tr(toolTitleKey(kind)), panelClass: 'tool-panel' });
   tab.kind = kind;
+  tab.tool = true;
   const session = selectedSession();
   const host = target?.host ?? session?.host;
   const ctx = {
@@ -2157,6 +2158,12 @@ onLanguageChange(() => {
   }
   renderVpnIndicator();
   if (lastUpdateStatus) renderUpdate(lastUpdateStatus);
+  // Os painéis das ferramentas se traduzem pelos data-i18n; o título da aba fica aqui.
+  for (const t of tabsById.values()) {
+    if (!t.tool) continue;
+    t.title = tr(toolTitleKey(t.kind));
+    t.button.querySelector('.title').textContent = t.title;
+  }
 });
 
 api.onToolResult((id, result) => tabsById.get(id)?.onResult?.(result));

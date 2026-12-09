@@ -58,7 +58,7 @@ test('translate: parâmetros, plural, números e chave ausente', () => {
   }
 });
 
-test('as chaves usadas no menu, no main.ts e no HTML existem no dicionário', () => {
+test('as chaves usadas no menu, no main.ts, no HTML e no renderer existem no dicionário', () => {
   const keys = new Set(Object.keys(MESSAGES[DEFAULT_LANG]));
   const used = [
     ...[...read('src/desktop/menu.ts').matchAll(/\bt\('([\w.]+)'/g)].map((m) => m[1]),
@@ -66,17 +66,22 @@ test('as chaves usadas no menu, no main.ts e no HTML existem no dicionário', ()
     ...[...read('desktop/index.html').matchAll(/data-i18n(?:-[a-z-]+)?="([\w.]+)"/g)].map((m) => m[1]),
     ...[...read('desktop/app.js').matchAll(/\btr\('([\w.]+)'/g)].map((m) => m[1]),
     ...[...read('desktop/app.js').matchAll(/`(agent\.mode|menu\.tools\.local)\.\$\{/g)].flatMap((m) => Object.keys(MESSAGES[DEFAULT_LANG]).filter((k) => k.startsWith(`${m[1]}.`))),
+    // tools.js passa chaves para el()/field()/tr() e guarda outras em tabelas: todo literal com cara de chave conta.
+    ...[...read('desktop/tools.js').matchAll(/'([a-z][\w-]*(?:\.[\w-]+)+)'/g)].map((m) => m[1]).filter((k) => !k.endsWith('.csv')),
   ];
-  assert.ok(used.length > 200);
+  assert.ok(used.length > 450);
+  // Chaves montadas em tempo de execução no tools.js.
+  for (const kind of ['portscan', 'netscan', 'dns', 'snmp', 'localports', 'wol', 'passwords', 'capture', 'vpn', 'servers', 'agent']) used.push(`tools.title.${kind}`);
+  for (const level of ['fraca', 'razoavel', 'forte', 'muito-forte']) used.push(`passwords.strength.${level}`);
   for (const key of used) assert.ok(keys.has(key), `chave inexistente: ${key}`);
 });
 
 // Letras acentuadas (sem × e ÷, que caem na mesma faixa).
 const ACCENT = /[À-ÖØ-öø-ÿ]/;
 
-test('o menu e a interface (app.js, index.html) não têm texto fixo em português', () => {
+test('o menu e a interface (app.js, tools.js, index.html) não têm texto fixo em português', () => {
   // Só os literais de string do código (os comentários continuam em português).
-  for (const file of ['src/desktop/menu.ts', 'desktop/app.js']) {
+  for (const file of ['src/desktop/menu.ts', 'desktop/app.js', 'desktop/tools.js']) {
     const code = read(file).split('\n').filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l)).join('\n').replace(/\/\/.*$/gm, '');
     const literals = code.match(/'[^'\n]*'|`[^`\n]*`/g) ?? [];
     assert.deepEqual(literals.filter((l) => ACCENT.test(l)), [], file);

@@ -1,20 +1,39 @@
+import { currentLang, t as tr } from './i18n.js';
+
 // Painéis das ferramentas de rede (scanner de portas, scanner de rede, DNS, portas locais).
 // Cada painel recebe um contexto do app.js e devolve ganchos para a aba.
 
+// Textos fixos levam a chave (i18n, i18nPlaceholder, i18nTitle): mudam na hora com o idioma,
+// sem refazer a aba (resultados e capturas em andamento ficam). Mensagens usam tr() ao aparecer.
 const el = (tag, props = {}, ...children) => {
-  const node = Object.assign(document.createElement(tag), props);
+  const { i18n, i18nPlaceholder, i18nTitle, ...rest } = props;
+  const node = Object.assign(document.createElement(tag), rest);
+  if (i18n) {
+    node.dataset.i18n = i18n;
+    node.textContent = tr(i18n);
+  }
+  if (i18nPlaceholder) {
+    node.dataset.i18nPlaceholder = i18nPlaceholder;
+    node.placeholder = tr(i18nPlaceholder);
+  }
+  if (i18nTitle) {
+    node.dataset.i18nTitle = i18nTitle;
+    node.title = tr(i18nTitle);
+  }
   node.append(...children);
   return node;
 };
 
+/** Rótulo com campo. `label` é uma chave do dicionário; texto sem chave (vindo do processo principal) aparece como está. */
 function field(label, input) {
-  return el('label', {}, label, input);
+  return el('label', {}, el('span', isKey(label) ? { i18n: label } : { textContent: label }), input);
 }
+const isKey = (text) => /^[a-z][\w-]*(\.[\w-]+)+$/.test(text);
 
 /** Tabela simples: colunas = [{ key, label, cls? }]; linhas adicionadas incrementalmente. */
 function table(columns) {
   const body = el('tbody');
-  const head = el('thead', {}, el('tr', {}, ...columns.map((c) => el('th', { textContent: c.label }))));
+  const head = el('thead', {}, el('tr', {}, ...columns.map((c) => el('th', c.i18n ? { i18n: c.i18n } : { textContent: c.label }))));
   const node = el('table', { className: 'results' }, head, body);
   const rows = [];
   return {
@@ -37,7 +56,7 @@ function table(columns) {
     },
     csv() {
       const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-      return [columns.map((c) => esc(c.label)).join(','), ...rows.map((r) => columns.map((c) => esc(r[c.key])).join(','))].join('\r\n');
+      return [columns.map((c) => esc(c.i18n ? tr(c.i18n) : c.label)).join(','), ...rows.map((r) => columns.map((c) => esc(r[c.key])).join(','))].join('\r\n');
     },
   };
 }
@@ -50,7 +69,7 @@ async function exportCsv(ctx, tbl, name, status) {
   if (!tbl.rows.length) return;
   try {
     const path = await ctx.api.saveCsv(name, tbl.csv());
-    if (path) status.textContent = `Exportado para ${path}`;
+    if (path) status.textContent = tr('tools.exportedTo', { path });
   } catch (err) {
     status.textContent = ctx.cleanError(err);
   }
@@ -58,9 +77,9 @@ async function exportCsv(ctx, tbl, name, status) {
 
 /** Ferramenta com varredura em andamento: botões iniciar/cancelar e progresso. */
 function scanControls(ctx, tab, runLabel) {
-  const run = el('button', { type: 'submit', className: 'primary', textContent: runLabel });
-  const cancel = el('button', { type: 'button', textContent: 'Cancelar', disabled: true });
-  const csv = el('button', { type: 'button', textContent: 'Exportar CSV', disabled: true });
+  const run = el('button', { type: 'submit', className: 'primary', i18n: runLabel });
+  const cancel = el('button', { type: 'button', i18n: 'common.cancel', disabled: true });
+  const csv = el('button', { type: 'button', i18n: 'tools.exportCsv', disabled: true });
   const progress = el('progress', { max: 1, value: 0, hidden: true });
   const status = statusLine();
   cancel.addEventListener('click', () => ctx.api.cancelTool(tab.id));
@@ -94,20 +113,20 @@ function portScanPanel(ctx, tab) {
   const ports = el('input', { name: 'ports', value: 'comuns', autocomplete: 'off' });
   const timeout = el('input', { name: 'timeout', type: 'number', min: 100, max: 30000, value: 1500 });
   const onlyOpen = el('input', { type: 'checkbox', checked: true });
-  const c = scanControls(ctx, tab, 'Escanear');
+  const c = scanControls(ctx, tab, 'tools.scan');
   const tbl = table([
-    { key: 'port', label: 'Porta' },
-    { key: 'service', label: 'Serviço' },
-    { key: 'label', label: 'Estado', cls: (r) => `state-${r.state}` },
+    { key: 'port', i18n: 'form.port' },
+    { key: 'service', i18n: 'tools.col.service' },
+    { key: 'label', i18n: 'tools.col.state', cls: (r) => `state-${r.state}` },
   ]);
-  const LABELS = { open: 'aberta', closed: 'fechada', filtered: 'filtrada' };
+  const LABELS = { open: 'tools.port.open', closed: 'tools.port.closed', filtered: 'tools.port.filtered' };
   let counts = { open: 0, closed: 0, filtered: 0 };
   let live = false;
 
   function addRow(r) {
     counts[r.state]++;
     if (onlyOpen.checked && r.state !== 'open') return;
-    tbl.add({ ...r, label: LABELS[r.state] });
+    tbl.add({ ...r, label: tr(LABELS[r.state]) });
     // Mantém a tabela em ordem de porta mesmo com resultados chegando fora de ordem.
     const body = tbl.node.tBodies[0];
     body.append(...[...body.rows].sort((a, b) => Number(a.cells[0].textContent) - Number(b.cells[0].textContent)));
@@ -115,19 +134,19 @@ function portScanPanel(ctx, tab) {
   }
 
   const form = el('form', { className: 'tool-form' },
-    field('Host ou IP', host),
-    field('Portas', ports),
-    field('Timeout (ms)', timeout),
-    el('label', { className: 'check' }, onlyOpen, ' só abertas'),
+    field('diag.host', host),
+    field('tools.ports', ports),
+    field('tools.timeout', timeout),
+    el('label', { className: 'check' }, onlyOpen, ' ', el('span', { i18n: 'tools.onlyOpen' })),
     el('div', { className: 'actions' }, c.run, c.cancel, c.csv),
   );
-  const hint = el('p', { className: 'muted', textContent: 'Portas: lista e faixas (22,80,8000-8100) ou predefinições: comuns, web, bancos, windows.' });
+  const hint = el('p', { className: 'muted', i18n: 'tools.portscan.hint' });
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     tbl.clear();
     counts = { open: 0, closed: 0, filtered: 0 };
-    c.status.textContent = 'Escaneando…';
+    c.status.textContent = tr('tools.scanning');
     c.start(1);
     live = true;
     try {
@@ -137,7 +156,7 @@ function portScanPanel(ctx, tab) {
       tbl.clear();
       counts = { open: 0, closed: 0, filtered: 0 };
       for (const r of results) addRow(r);
-      c.status.textContent = `${cancelled ? 'Cancelado' : 'Concluído'}: ${counts.open} aberta(s), ${counts.closed} fechada(s), ${counts.filtered} filtrada(s).`;
+      c.status.textContent = tr(cancelled ? 'tools.portscan.cancelled' : 'tools.portscan.done', { open: counts.open, closed: counts.closed, filtered: counts.filtered });
     } catch (err) {
       c.status.textContent = ctx.cleanError(err);
     }
@@ -147,7 +166,6 @@ function portScanPanel(ctx, tab) {
   c.csv.addEventListener('click', () => exportCsv(ctx, tbl, `portas-${host.value}.csv`, c.status));
 
   return {
-    title: 'Scanner de portas',
     content: [form, hint, c.progress, c.status, tbl.node],
     focus: () => host.focus(),
     onProgress: (done, total) => {
@@ -163,25 +181,25 @@ function portScanPanel(ctx, tab) {
 // ---------- scanner de rede ----------
 
 function netScanPanel(ctx, tab) {
-  const range = el('input', { name: 'range', required: true, value: ctx.network ?? '', placeholder: '10.0.0.0/24, 10.0.0.10-50 ou lista', autocomplete: 'off' });
+  const range = el('input', { name: 'range', required: true, value: ctx.network ?? '', i18nPlaceholder: 'tools.netscan.range.placeholder', autocomplete: 'off' });
   const timeout = el('input', { name: 'timeout', type: 'number', min: 100, max: 30000, value: 800 });
   // Nome via SNMP (sysName) quando o DNS reverso não tem registro.
   const cred = snmpCredentials({ allowOff: true, onChange: () => { snmpPortField.hidden = !cred.enabled(); } });
   const snmpPort = el('input', { name: 'snmpPort', type: 'number', min: 1, max: 65535, value: 161 });
-  const snmpPortField = field('Porta SNMP', snmpPort);
+  const snmpPortField = field('tools.netscan.snmpPort', snmpPort);
   snmpPortField.hidden = true;
-  const c = scanControls(ctx, tab, 'Escanear');
+  const c = scanControls(ctx, tab, 'tools.scan');
   const tbl = table([
-    { key: 'target', label: 'Endereço' },
-    { key: 'name', label: 'Nome' },
-    { key: 'source', label: 'Fonte' },
-    { key: 'latency', label: 'Resposta' },
-    { key: 'ports', label: 'Portas abertas' },
+    { key: 'target', i18n: 'zabbix.url' },
+    { key: 'name', i18n: 'form.name' },
+    { key: 'source', i18n: 'tools.col.source' },
+    { key: 'latency', i18n: 'tools.col.response' },
+    { key: 'ports', i18n: 'tools.col.openPorts' },
   ]);
 
   const form = el('form', { className: 'tool-form' },
-    field('Faixa', range),
-    field('Timeout (ms)', timeout),
+    field('tools.netscan.range', range),
+    field('tools.timeout', timeout),
     el('div', { className: 'break' }),
     ...cred.fields, snmpPortField,
     el('div', { className: 'actions' }, c.run, c.cancel, c.csv),
@@ -189,13 +207,13 @@ function netScanPanel(ctx, tab) {
   let live = false;
   const hint = el('p', {
     className: 'muted',
-    textContent: 'Descobre hosts por conexão TCP nas portas 22, 80, 443, 445 e 3389 (resposta recusada também conta). Hosts que bloqueiam tudo não aparecem. O nome vem do DNS reverso; com SNMP configurado, hosts sem DNS reverso são consultados pelo sysName. As credenciais não são gravadas.',
+    i18n: 'tools.netscan.hint',
   });
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     tbl.clear();
-    c.status.textContent = 'Escaneando…';
+    c.status.textContent = tr('tools.scanning');
     c.start(1);
     live = true;
     try {
@@ -205,7 +223,7 @@ function netScanPanel(ctx, tab) {
       live = false;
       tbl.clear();
       for (const r of results) addHost(r);
-      c.status.textContent = `${cancelled ? 'Cancelado' : 'Concluído'}: ${results.length} host(s) ativo(s).`;
+      c.status.textContent = tr(cancelled ? 'tools.netscan.cancelled' : 'tools.netscan.done', { count: results.length });
     } catch (err) {
       c.status.textContent = ctx.cleanError(err);
     }
@@ -216,13 +234,12 @@ function netScanPanel(ctx, tab) {
 
   const NAMES = { 22: 'ssh', 80: 'http', 443: 'https', 445: 'smb', 3389: 'rdp' };
   return {
-    title: 'Scanner de rede',
     content: [form, hint, c.progress, c.status, tbl.node],
     focus: () => range.focus(),
     onProgress: (done, total) => {
       if (!live) return;
       c.progressTo(done, total);
-      c.status.textContent = `Escaneando… ${done}/${total}`;
+      c.status.textContent = `${tr('tools.scanning')} ${done}/${total}`;
     },
     onResult: (r) => {
       if (live) addHost(r);
@@ -243,7 +260,7 @@ function netScanPanel(ctx, tab) {
     };
     const actions = el('span', { className: 'row-actions' });
     const create = (type) => {
-      const b = el('button', { type: 'button', className: 'link', textContent: `+ sessão ${type.toUpperCase()}` });
+      const b = el('button', { type: 'button', className: 'link', textContent: tr('tools.netscan.newSession', { type: type.toUpperCase() }) });
       b.addEventListener('click', () => ctx.newSession({ name: r.name || r.target, host: r.target, type }));
       return b;
     };
@@ -257,18 +274,19 @@ function netScanPanel(ctx, tab) {
 
 /** Campo de senha com botão para mostrar/ocultar. */
 function secret(name, placeholder = '') {
-  const input = el('input', { name, type: 'password', autocomplete: 'off', placeholder });
-  const toggle = el('button', { type: 'button', className: 'link', textContent: 'mostrar' });
+  const input = el('input', { name, type: 'password', autocomplete: 'off', ...(isKey(placeholder) ? { i18nPlaceholder: placeholder } : { placeholder }) });
+  const toggle = el('button', { type: 'button', className: 'link', i18n: 'tools.secret.show' });
   toggle.addEventListener('click', () => {
     const show = input.type === 'password';
     input.type = show ? 'text' : 'password';
-    toggle.textContent = show ? 'ocultar' : 'mostrar';
+    toggle.dataset.i18n = show ? 'tools.secret.hide' : 'tools.secret.show';
+    toggle.textContent = tr(toggle.dataset.i18n);
   });
   return { input, node: el('span', { className: 'secret' }, input, toggle) };
 }
 
 const select = (name, options, value) =>
-  el('select', { name }, ...options.map(([v, label]) => el('option', { value: v, textContent: label, selected: v === value })));
+  el('select', { name }, ...options.map(([v, label]) => el('option', { value: v, selected: v === value, ...(isKey(label) ? { i18n: label } : { textContent: label }) })));
 
 /**
  * Campos de credencial SNMP (versão, community ou usuário/nível/protocolos/senhas do v3),
@@ -276,19 +294,19 @@ const select = (name, options, value) =>
  */
 function snmpCredentials({ allowOff = false, onChange } = {}) {
   const versions = [['1', 'v1'], ['2c', 'v2c'], ['3', 'v3']];
-  const version = select('version', allowOff ? [['', 'não usar'], ...versions] : versions, allowOff ? '' : '2c');
+  const version = select('version', allowOff ? [['', 'tools.snmp.off'], ...versions] : versions, allowOff ? '' : '2c');
   const community = secret('community', 'public');
   const user = el('input', { name: 'user', autocomplete: 'off' });
-  const level = select('level', [['noAuthNoPriv', 'sem autenticação (noAuthNoPriv)'], ['authNoPriv', 'autenticação (authNoPriv)'], ['authPriv', 'autenticação + criptografia (authPriv)']], 'authPriv');
+  const level = select('level', [['noAuthNoPriv', 'tools.snmp.noAuth'], ['authNoPriv', 'tools.snmp.auth'], ['authPriv', 'tools.snmp.authPriv']], 'authPriv');
   const authProtocol = select('authProtocol', [['md5', 'MD5'], ['sha', 'SHA-1'], ['sha224', 'SHA-224'], ['sha256', 'SHA-256'], ['sha384', 'SHA-384'], ['sha512', 'SHA-512']], 'sha');
-  const authKey = secret('authKey', 'mínimo 8 caracteres');
+  const authKey = secret('authKey', 'tools.snmp.minKey');
   const privProtocol = select('privProtocol', [['des', 'DES'], ['aes', 'AES-128'], ['aes256b', 'AES-256 (Blumenthal)'], ['aes256r', 'AES-256 (Reeder)']], 'aes');
-  const privKey = secret('privKey', 'mínimo 8 caracteres');
+  const privKey = secret('privKey', 'tools.snmp.minKey');
 
   const credCommunity = field('Community', community.node);
-  const credV3 = [field('Usuário', user), field('Nível de segurança', level)];
-  const credAuth = [field('Autenticação', authProtocol), field('Senha de autenticação', authKey.node)];
-  const credPriv = [field('Criptografia', privProtocol), field('Senha de criptografia', privKey.node)];
+  const credV3 = [field('form.user', user), field('tools.snmp.level', level)];
+  const credAuth = [field('zabbix.auth', authProtocol), field('tools.snmp.authKey', authKey.node)];
+  const credPriv = [field('tools.snmp.priv', privProtocol), field('tools.snmp.privKey', privKey.node)];
 
   function update() {
     const off = version.value === '';
@@ -308,7 +326,7 @@ function snmpCredentials({ allowOff = false, onChange } = {}) {
 
   return {
     version,
-    fields: [field(allowOff ? 'SNMP' : 'Versão', version), credCommunity, ...credV3, ...credAuth, ...credPriv],
+    fields: [field(allowOff ? 'SNMP' : 'tools.snmp.version', version), credCommunity, ...credV3, ...credAuth, ...credPriv],
     enabled: () => version.value !== '',
     read: () => ({
       version: version.value, community: community.input.value,
@@ -335,28 +353,29 @@ function snmpPanel(ctx, tab) {
   const maxResults = el('input', { name: 'maxResults', type: 'number', min: 1, max: 100000, value: 10000 });
   const timeout = el('input', { name: 'timeout', type: 'number', min: 200, max: 60000, value: 3000 });
   const retries = el('input', { name: 'retries', type: 'number', min: 0, max: 5, value: 1 });
-  const c = scanControls(ctx, tab, 'Executar');
+  const c = scanControls(ctx, tab, 'common.run');
   const tbl = table([
     { key: 'oid', label: 'OID' },
-    { key: 'name', label: 'Nome' },
-    { key: 'type', label: 'Tipo' },
-    { key: 'value', label: 'Valor', cls: () => 'wrap' },
+    { key: 'name', i18n: 'form.name' },
+    { key: 'type', i18n: 'form.type' },
+    { key: 'value', i18n: 'tools.col.value', cls: () => 'wrap' },
   ]);
   let live = false;
 
   const bulkFields = [field('Non-repeaters', nonRepeaters), field('Max-repetitions', maxRepetitions)];
-  const walkFields = [field('Limite de resultados', maxResults)];
+  const walkFields = [field('tools.snmp.maxResults', maxResults)];
   const PLACEHOLDERS = {
-    get: 'sysName sysDescr ou 1.3.6.1.2.1.1.5.0',
-    getnext: 'ifDescr (devolve o próximo OID)',
-    getbulk: 'ifDescr ifOperStatus',
-    walk: 'system, interfaces, ifDescr ou um OID numérico',
+    get: 'tools.snmp.ph.get',
+    getnext: 'tools.snmp.ph.getnext',
+    getbulk: 'tools.snmp.ph.getbulk',
+    walk: 'tools.snmp.ph.walk',
   };
 
   function updateFields() {
     for (const f of bulkFields) f.hidden = operation.value !== 'getbulk';
     for (const f of walkFields) f.hidden = operation.value !== 'walk';
-    oids.placeholder = PLACEHOLDERS[operation.value];
+    oids.dataset.i18nPlaceholder = PLACEHOLDERS[operation.value];
+    oids.placeholder = tr(PLACEHOLDERS[operation.value]);
     // getbulk não existe no v1: oferece só o que funciona.
     operation.querySelector('option[value=getbulk]').disabled = version.value === '1';
     if (version.value === '1' && operation.value === 'getbulk') operation.value = 'getnext';
@@ -365,21 +384,21 @@ function snmpPanel(ctx, tab) {
   updateFields();
 
   const form = el('form', { className: 'tool-form' },
-    field('Host ou IP', host), field('Porta', port), ...cred.fields,
+    field('diag.host', host), field('form.port', port), ...cred.fields,
     el('div', { className: 'break' }),
-    field('Operação', operation), el('label', { className: 'wide' }, 'OIDs', oids), ...bulkFields, ...walkFields,
-    field('Timeout (ms)', timeout), field('Tentativas', retries),
+    field('tools.snmp.operation', operation), el('label', { className: 'wide' }, 'OIDs', oids), ...bulkFields, ...walkFields,
+    field('tools.timeout', timeout), field('tools.snmp.retries', retries),
     el('div', { className: 'actions' }, c.run, c.cancel, c.csv),
   );
   const hint = el('p', {
     className: 'muted',
-    textContent: 'OIDs numéricos ou nomes comuns (sysName, sysDescr, sysUpTime, ifDescr, ifOperStatus, ifHCInOctets…); vários separados por espaço. walk percorre a subárvore do OID. As credenciais não são gravadas.',
+    i18n: 'tools.snmp.hint',
   });
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     tbl.clear();
-    c.status.textContent = 'Consultando…';
+    c.status.textContent = tr('tools.querying');
     c.start(1);
     live = true;
     try {
@@ -391,8 +410,8 @@ function snmpPanel(ctx, tab) {
       live = false;
       tbl.clear();
       for (const r of results) tbl.add(r);
-      const limit = operation.value === 'walk' && results.length >= Number(maxResults.value) ? ' (limite atingido)' : '';
-      c.status.textContent = `${cancelled ? 'Cancelado' : 'Concluído'}: ${results.length} resultado(s)${limit}.`;
+      const limit = operation.value === 'walk' && results.length >= Number(maxResults.value) ? tr('tools.snmp.limitReached') : '';
+      c.status.textContent = tr(cancelled ? 'tools.snmp.cancelled' : 'tools.snmp.done', { count: results.length, limit });
     } catch (err) {
       c.status.textContent = ctx.cleanError(err);
     }
@@ -402,7 +421,6 @@ function snmpPanel(ctx, tab) {
   c.csv.addEventListener('click', () => exportCsv(ctx, tbl, `snmp-${host.value}.csv`, c.status));
 
   return {
-    title: 'Consulta SNMP',
     content: [form, hint, c.progress, c.status, tbl.node],
     focus: () => host.focus(),
     onResult: (r) => {
@@ -430,21 +448,16 @@ function capturePanel(ctx, tab) {
     return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
   };
   const showRunning = () => {
-    status.textContent = `Capturando… ${progress}${progress ? ' · ' : ''}${elapsed()}`;
+    status.textContent = `${tr('capture.running')} ${progress}${progress ? ' · ' : ''}${elapsed()}`;
   };
   const size = (n) => (n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1048576).toFixed(1)} MB`);
 
   function renderMissing() {
-    const again = el('button', { type: 'button', textContent: 'Verificar de novo' });
+    const again = el('button', { type: 'button', i18n: 'capture.checkAgain' });
     again.addEventListener('click', load);
     body.replaceChildren(
       el('p', {
-        textContent: ctx.api.platform === 'win32'
-          ? 'Para capturar pacotes, instale o Wireshark (wireshark.org) marcando a instalação do Npcap. ' +
-            'O MultTerm usa o dumpcap do Wireshark e, com o Npcap no modo padrão, não precisa rodar como administrador.'
-          : 'Para capturar pacotes, instale o Wireshark (pacote wireshark ou tshark da distribuição). O MultTerm usa o ' +
-            'dumpcap, que captura sem root quando o seu usuário está no grupo wireshark (sudo usermod -aG wireshark $USER, ' +
-            'depois saia e entre de novo).',
+        i18n: ctx.api.platform === 'win32' ? 'capture.missing.windows' : 'capture.missing.linux',
       }),
       el('div', { className: 'actions' }, again),
     );
@@ -453,42 +466,38 @@ function capturePanel(ctx, tab) {
   function renderForm(info) {
     const engines = [];
     if (info.dumpcap && info.interfaces.length) engines.push(['dumpcap', 'Wireshark (dumpcap)']);
-    if (info.pktmon) engines.push(['pktmon', 'pktmon do Windows (pede administrador)']);
-    const engine = el('select', { name: 'backend' }, ...engines.map(([value, label]) => el('option', { value, textContent: label })));
+    if (info.pktmon) engines.push(['pktmon', 'capture.engine.pktmon']);
+    const engine = el('select', { name: 'backend' }, ...engines.map(([value, label]) => el('option', { value, ...(isKey(label) ? { i18n: label } : { textContent: label }) })));
 
     // dumpcap: interface + filtro BPF.
     const iface = el('select', { name: 'iface' },
       ...info.interfaces.map((i) => el('option', { value: i.device, textContent: i.name })));
-    const filter = el('input', { name: 'filter', placeholder: 'opcional (BPF): host 10.0.0.5 and port 22', autocomplete: 'off' });
-    const maxPackets = el('input', { name: 'maxPackets', type: 'number', min: 1, placeholder: 'sem limite' });
+    const filter = el('input', { name: 'filter', i18nPlaceholder: 'capture.filter.placeholder', autocomplete: 'off' });
+    const maxPackets = el('input', { name: 'maxPackets', type: 'number', min: 1, i18nPlaceholder: 'capture.noLimit' });
     // pktmon: filtros simples, todas as placas de rede.
-    const ip = el('input', { name: 'ip', placeholder: 'opcional: 10.0.0.5', autocomplete: 'off' });
-    const port = el('input', { name: 'port', type: 'number', min: 1, max: 65535, placeholder: 'qualquer' });
-    const protocol = select('protocol', [['', 'qualquer'], ['TCP', 'TCP'], ['UDP', 'UDP'], ['ICMP', 'ICMP']]);
-    const maxSeconds = el('input', { name: 'maxSeconds', type: 'number', min: 1, placeholder: 'sem limite' });
+    const ip = el('input', { name: 'ip', i18nPlaceholder: 'capture.ip.placeholder', autocomplete: 'off' });
+    const port = el('input', { name: 'port', type: 'number', min: 1, max: 65535, i18nPlaceholder: 'capture.any' });
+    const protocol = select('protocol', [['', 'capture.any'], ['TCP', 'TCP'], ['UDP', 'UDP'], ['ICMP', 'ICMP']]);
+    const maxSeconds = el('input', { name: 'maxSeconds', type: 'number', min: 1, i18nPlaceholder: 'capture.noLimit' });
 
-    const start = el('button', { type: 'submit', className: 'primary', textContent: 'Iniciar' });
-    const stop = el('button', { type: 'button', textContent: 'Parar', disabled: true });
+    const start = el('button', { type: 'submit', className: 'primary', i18n: 'common.start' });
+    const stop = el('button', { type: 'button', i18n: 'common.stop', disabled: true });
     const result = el('div', { className: 'actions' });
     const note = el('p', { className: 'muted' });
     stop.addEventListener('click', () => ctx.api.cancelTool(tab.id));
 
-    const dumpcapFields = [field('Interface', iface), el('label', { className: 'wide' }, 'Filtro', filter), field('Parar após (pacotes)', maxPackets)];
-    const pktmonFields = [field('IP', ip), field('Porta', port), field('Protocolo', protocol)];
+    const dumpcapFields = [field('Interface', iface), el('label', { className: 'wide' }, el('span', { i18n: 'capture.filter' }), filter), field('capture.maxPackets', maxPackets)];
+    const pktmonFields = [field('IP', ip), field('form.port', port), field('capture.protocol', protocol)];
     const form = el('form', { className: 'tool-form' },
-      ...(engines.length > 1 ? [field('Motor', engine)] : []),
-      ...dumpcapFields, ...pktmonFields, field('Parar após (segundos)', maxSeconds),
+      ...(engines.length > 1 ? [field('capture.engine', engine)] : []),
+      ...dumpcapFields, ...pktmonFields, field('capture.maxSeconds', maxSeconds),
       el('div', { className: 'actions' }, start, stop),
     );
     const isPktmon = () => engine.value === 'pktmon';
     const switchEngine = () => {
       for (const f of dumpcapFields) f.hidden = isPktmon();
       for (const f of pktmonFields) f.hidden = !isPktmon();
-      note.textContent = isPktmon()
-        ? `Grava em ${info.folder} (formato pcapng). O pktmon captura em todas as placas de rede e exige administrador: ` +
-          'o Windows pede confirmação (UAC) a cada captura. Os filtros são opcionais e se combinam.'
-        : `Grava em ${info.folder} (formato pcapng). O filtro usa a sintaxe de captura do Wireshark/BPF, ` +
-          'por exemplo: "host 10.0.0.5", "port 161", "tcp and not port 22".';
+      note.textContent = tr(isPktmon() ? 'capture.note.pktmon' : 'capture.note.dumpcap', { folder: info.folder });
     };
     engine.addEventListener('change', switchEngine);
     switchEngine();
@@ -498,12 +507,12 @@ function capturePanel(ctx, tab) {
       result.replaceChildren();
       const pktmon = isPktmon();
       running = true;
-      progress = pktmon ? '' : '0 pacote(s)';
+      progress = pktmon ? '' : tr('capture.packets', { count: 0 });
       started = Date.now();
       start.disabled = true;
       stop.disabled = false;
       engine.disabled = true;
-      if (pktmon) status.textContent = 'Aguardando a confirmação do administrador (UAC)…';
+      if (pktmon) status.textContent = tr('capture.waitingUac');
       else showRunning();
       timer = setInterval(() => {
         if (!pktmon || progress) showRunning();
@@ -513,9 +522,9 @@ function capturePanel(ctx, tab) {
           ? { backend: 'pktmon', ip: ip.value, port: port.value, protocol: protocol.value, maxSeconds: maxSeconds.value }
           : { backend: 'dumpcap', iface: iface.value, filter: filter.value, maxPackets: maxPackets.value, maxSeconds: maxSeconds.value };
         const { results } = await ctx.api.captureStart(tab.id, req);
-        status.textContent = `${results.packets} pacote(s) em ${elapsed()} salvos em ${results.file}`;
-        const open = el('button', { type: 'button', className: 'primary', textContent: info.wireshark ? 'Abrir no Wireshark' : 'Abrir' });
-        const show = el('button', { type: 'button', textContent: 'Mostrar na pasta' });
+        status.textContent = tr('capture.saved', { count: results.packets, elapsed: elapsed(), file: results.file });
+        const open = el('button', { type: 'button', className: 'primary', i18n: info.wireshark ? 'capture.openWireshark' : 'capture.open' });
+        const show = el('button', { type: 'button', i18n: 'capture.showInFolder' });
         open.addEventListener('click', () => ctx.api.captureOpen(results.file).catch((err) => {
           status.textContent = ctx.cleanError(err);
         }));
@@ -536,7 +545,7 @@ function capturePanel(ctx, tab) {
   }
 
   async function load() {
-    status.textContent = 'Procurando o Wireshark…';
+    status.textContent = tr('capture.searching');
     try {
       const info = await ctx.api.captureInfo();
       status.textContent = '';
@@ -544,14 +553,14 @@ function capturePanel(ctx, tab) {
       else if (info.pktmon) {
         renderForm(info);
         status.textContent = info.dumpcap
-          ? 'O dumpcap não listou nenhuma interface (o Npcap está ativo?); usando o pktmon do Windows.'
-          : 'Wireshark não encontrado: usando o pktmon do Windows. Instale o Wireshark com o Npcap para capturar sem administrador.';
+          ? tr('capture.noIfacesPktmon')
+          : tr('capture.noWireshark');
       } else {
         renderMissing();
         if (info.dumpcap) {
           status.textContent = ctx.api.platform === 'win32'
-            ? 'O dumpcap não listou nenhuma interface (o Npcap está instalado e ativo?).'
-            : 'O dumpcap não listou nenhuma interface (o seu usuário está no grupo wireshark?).';
+            ? tr('capture.noIfaces.windows')
+            : tr('capture.noIfaces.linux');
         }
       }
     } catch (err) {
@@ -561,12 +570,11 @@ function capturePanel(ctx, tab) {
   load();
 
   return {
-    title: 'Captura de pacotes',
     content: [body, status],
     // dumpcap informa pacotes; pktmon (total -1), o tamanho do arquivo de rastreamento.
     onProgress: (n, total) => {
       if (!running) return;
-      progress = total === -1 ? `${size(n)} capturados` : `${n} pacote(s)`;
+      progress = total === -1 ? tr('capture.bytes', { size: size(n) }) : tr('capture.packets', { count: n });
       showRunning();
     },
     onClose: () => {
@@ -579,10 +587,10 @@ function capturePanel(ctx, tab) {
 // ---------- agente MCP ----------
 
 const AGENT_MODES = [
-  ['off', 'Não compartilhar'],
-  ['read', 'Somente leitura'],
-  ['approve', 'Aprovar cada envio'],
-  ['auto', 'Controle livre'],
+  ['off', 'agent.share.off'],
+  ['read', 'agent.share.read'],
+  ['approve', 'agent.share.approve'],
+  ['auto', 'agent.share.auto'],
 ];
 
 function agentPanel(ctx) {
@@ -595,11 +603,11 @@ function agentPanel(ctx) {
   const draft = { port: null };
 
   const copyButton = (getText) => {
-    const b = el('button', { type: 'button', textContent: 'Copiar' });
+    const b = el('button', { type: 'button', i18n: 'common.copy' });
     b.addEventListener('click', async () => {
       await ctx.api.clipboardWrite(getText());
-      b.textContent = 'Copiado';
-      setTimeout(() => { b.textContent = 'Copiar'; }, 1500);
+      b.textContent = tr('common.copied');
+      setTimeout(() => { b.textContent = tr('common.copy'); }, 1500);
     });
     return b;
   };
@@ -612,7 +620,7 @@ function agentPanel(ctx) {
 
   function render() {
     const s = state;
-    const toggle = el('button', { type: 'button', className: s.enabled ? '' : 'primary', textContent: s.enabled ? 'Desligar o agente' : 'Ligar o agente' });
+    const toggle = el('button', { type: 'button', className: s.enabled ? '' : 'primary', i18n: s.enabled ? 'agent.disable' : 'agent.enable' });
     toggle.addEventListener('click', async () => {
       status.textContent = '';
       try {
@@ -624,7 +632,7 @@ function agentPanel(ctx) {
     });
     const port = el('input', { name: 'port', type: 'number', min: 1024, max: 65535, value: draft.port ?? s.port });
     port.addEventListener('input', () => { draft.port = port.value; });
-    const savePort = el('button', { type: 'button', textContent: 'Trocar porta' });
+    const savePort = el('button', { type: 'button', i18n: 'agent.changePort' });
     savePort.addEventListener('click', async () => {
       try {
         state = { ...state, ...(await ctx.api.agentSetPort(Number(port.value))) };
@@ -634,9 +642,9 @@ function agentPanel(ctx) {
         status.textContent = ctx.cleanError(err);
       }
     });
-    const newToken = el('button', { type: 'button', textContent: 'Gerar token novo' });
+    const newToken = el('button', { type: 'button', i18n: 'agent.newToken' });
     newToken.addEventListener('click', async () => {
-      if (!confirm('Gerar um token novo? Agentes configurados com o token atual deixam de conectar até você atualizar a configuração deles.')) return;
+      if (!confirm(tr('agent.newToken.confirm'))) return;
       state = { ...state, ...(await ctx.api.agentNewToken()) };
       render();
     });
@@ -644,11 +652,12 @@ function agentPanel(ctx) {
     const cfg = configs(s);
     const stdioBox = el('pre', { className: 'dns-result agent-config', textContent: cfg.stdio });
     const httpBox = el('pre', { className: 'dns-result agent-config', textContent: cfg.http.replace(s.token, '••••••••') });
-    const reveal = el('button', { type: 'button', className: 'link', textContent: 'mostrar o token' });
+    const reveal = el('button', { type: 'button', className: 'link', i18n: 'agent.showToken' });
     reveal.addEventListener('click', () => {
       const hidden = httpBox.textContent.includes('••••');
       httpBox.textContent = hidden ? cfg.http : cfg.http.replace(s.token, '••••••••');
-      reveal.textContent = hidden ? 'ocultar o token' : 'mostrar o token';
+      reveal.dataset.i18n = hidden ? 'agent.hideToken' : 'agent.showToken';
+      reveal.textContent = tr(reveal.dataset.i18n);
     });
 
     // Terminais abertos com o modo de compartilhamento de cada um.
@@ -662,12 +671,12 @@ function agentPanel(ctx) {
       return el('tr', {}, el('td', { textContent: t.title }), el('td', { className: 'muted', textContent: t.detail ?? '' }), el('td', {}, sel));
     });
     // Mesmo modo para todas as abas de uma vez.
-    const all = select('shareAll', [['', 'Definir todas…'], ...AGENT_MODES], '');
+    const all = select('shareAll', [['', 'agent.setAll'], ...AGENT_MODES], '');
     all.addEventListener('change', async () => {
       const mode = all.value;
       all.value = '';
       if (!mode) return;
-      if (mode === 'auto' && !confirm(`Dar controle livre ao agente em ${terms.length} aba(s)? Ele poderá digitar nelas sem perguntar.`)) return;
+      if (mode === 'auto' && !confirm(tr('agent.confirmAuto', { count: terms.length }))) return;
       status.textContent = '';
       try {
         for (const t of terms) await ctx.api.agentShare(t.id, mode, t.title, t.detail);
@@ -677,9 +686,9 @@ function agentPanel(ctx) {
     });
     if (terms.length > 1) {
       shareRows.unshift(el('tr', { className: 'agent-share-all' },
-        el('td', { textContent: 'Todas as abas' }), el('td', { className: 'muted', textContent: `${terms.length} abas` }), el('td', {}, all)));
+        el('td', { i18n: 'agent.allTabs' }), el('td', { className: 'muted', textContent: tr('agent.tabCount', { count: terms.length }) }), el('td', {}, all)));
     }
-    const unshare = el('button', { type: 'button', className: 'danger', textContent: 'Parar de compartilhar tudo', disabled: !s.shares.length });
+    const unshare = el('button', { type: 'button', className: 'danger', i18n: 'agent.unshareAll', disabled: !s.shares.length });
     unshare.addEventListener('click', () => ctx.api.agentUnshareAll());
 
     logBox = el('pre', { className: 'dns-result server-log', textContent: (s.log ?? []).join('\n') });
@@ -691,13 +700,13 @@ function agentPanel(ctx) {
       value: a.id,
       selected: a.id === s.agent,
       disabled: a.installed === false,
-      textContent: `${a.label}${a.installed === false ? ' (não instalado)' : a.version ? ` ${a.version}` : ''}`,
+      textContent: `${a.label}${a.installed === false ? tr('agent.notInstalled') : a.version ? ` ${a.version}` : ''}`,
     })));
     const noneInstalled = agents.length > 0 && agents.every((a) => a.installed === false);
-    const redetect = el('button', { type: 'button', textContent: s.detecting ? 'Procurando…' : 'Procurar de novo', disabled: !!s.detecting });
+    const redetect = el('button', { type: 'button', i18n: s.detecting ? 'agent.searching' : 'agent.searchAgain', disabled: !!s.detecting });
     redetect.addEventListener('click', async () => {
       redetect.disabled = true;
-      redetect.textContent = 'Procurando…';
+      redetect.textContent = tr('agent.searching');
       try {
         state = { ...state, ...(await ctx.api.agentDetect()) };
         render();
@@ -706,10 +715,10 @@ function agentPanel(ctx) {
       }
     });
     const agentNote = s.detecting && agents.some((a) => a.installed === null)
-      ? 'Procurando os agentes instalados nesta máquina…'
+      ? tr('agent.note.searching')
       : noneInstalled
-        ? 'Nenhum agente compatível foi encontrado nesta máquina. Instale um (ex.: Claude Code) e clique em Procurar de novo.'
-        : s.agentFallback ? `${s.agentFallback} não foi encontrado nesta máquina; usando ${agents.find((a) => a.id === s.agent)?.label}.` : '';
+        ? tr('agent.note.none')
+        : s.agentFallback ? tr('agent.note.fallback', { missing: s.agentFallback, using: agents.find((a) => a.id === s.agent)?.label ?? '' }) : '';
     agentSel.addEventListener('change', async () => {
       try {
         state = { ...state, ...(await ctx.api.agentSetAgent(agentSel.value)) };
@@ -717,7 +726,7 @@ function agentPanel(ctx) {
         status.textContent = ctx.cleanError(err);
       }
     });
-    const launch = el('button', { type: 'button', className: 'primary', textContent: 'Abrir o agente', disabled: noneInstalled });
+    const launch = el('button', { type: 'button', className: 'primary', i18n: 'agent.launch', disabled: noneInstalled });
     launch.addEventListener('click', async () => {
       status.textContent = '';
       try {
@@ -732,35 +741,32 @@ function agentPanel(ctx) {
     const top = scroller?.scrollTop ?? 0;
     body.replaceChildren(
       el('p', {
-        textContent: 'Liga um servidor MCP local para um agente de IA (configurado por você, com a sua conta) ler e operar os ' +
-          'terminais que você compartilhar. Só as abas marcadas abaixo ficam visíveis; nada é compartilhado por padrão.',
+        i18n: 'agent.intro',
       }),
-      el('div', { className: 'actions' }, toggle, el('span', { className: `agent-state ${s.enabled ? 'on' : 'off'}`, textContent: s.enabled ? `ligado em ${s.url}` : 'desligado' })),
-      el('h3', { textContent: 'Abrir o agente no MultTerm' }),
-      el('div', { className: 'tool-form' }, field('Agente', agentSel), el('div', { className: 'actions' }, launch, redetect)),
+      el('div', { className: 'actions' }, toggle, el('span', { className: `agent-state ${s.enabled ? 'on' : 'off'}`, textContent: s.enabled ? tr('agent.onAt', { url: s.url }) : tr('agent.off') })),
+      el('h3', { i18n: 'agent.launchTitle' }),
+      el('div', { className: 'tool-form' }, field('toolbar.agent', agentSel), el('div', { className: 'actions' }, launch, redetect)),
       ...(agentNote ? [el('p', { className: noneInstalled || s.agentFallback ? 'notice' : 'muted', textContent: agentNote })] : []),
       el('p', {
         className: 'muted',
-        textContent: 'O agente abre numa aba de terminal local, já ligado a este servidor, com a conta que você tem ' +
-          'nele nesta máquina (ele precisa estar instalado). Converse com ele nessa aba; ele opera as abas que você compartilhar.',
+        i18n: 'agent.launchHint',
       }),
-      el('h3', { textContent: 'Terminais compartilhados' }),
+      el('h3', { i18n: 'agent.shared' }),
       terms.length
         ? el('table', { className: 'results agent-shares' }, el('tbody', {}, ...shareRows))
-        : el('p', { className: 'muted', textContent: 'Nenhuma aba de terminal aberta. Abra uma sessão e volte aqui para compartilhá-la.' }),
+        : el('p', { className: 'muted', i18n: 'agent.noTabs' }),
       el('p', {
         className: 'muted',
-        textContent: 'Somente leitura: o agente só lê a saída. Aprovar cada envio: o MultTerm pergunta antes de cada comando ou tecla. ' +
-          'Controle livre: o agente digita sem perguntar — use só quando estiver acompanhando. Os comandos rodam nos servidores reais das sessões.',
+        i18n: 'agent.modesHint',
       }),
       el('div', { className: 'actions' }, unshare),
-      el('h3', { textContent: 'Configuração do agente' }),
-      el('p', { className: 'muted', textContent: 'Agentes que iniciam servidores por linha de comando (stdio):' }),
+      el('h3', { i18n: 'agent.config' }),
+      el('p', { className: 'muted', i18n: 'agent.config.stdio' }),
       stdioBox, el('div', { className: 'actions' }, copyButton(() => cfg.stdio)),
-      el('p', { className: 'muted', textContent: 'Agentes que conectam por HTTP:' }),
+      el('p', { className: 'muted', i18n: 'agent.config.http' }),
       httpBox, el('div', { className: 'actions' }, copyButton(() => cfg.http), reveal),
-      el('div', { className: 'tool-form' }, field('Porta', port), el('div', { className: 'actions' }, savePort, newToken)),
-      el('div', { className: 'server-log-head' }, el('strong', { textContent: 'Atividade do agente' })),
+      el('div', { className: 'tool-form' }, field('form.port', port), el('div', { className: 'actions' }, savePort, newToken)),
+      el('div', { className: 'server-log-head' }, el('strong', { i18n: 'agent.activity' })),
       logBox,
     );
     if (scroller) scroller.scrollTop = top;
@@ -778,7 +784,6 @@ function agentPanel(ctx) {
   load();
 
   return {
-    title: 'Agente',
     content: [body, status],
     onAgentEvent: (ev) => {
       if (!state) return;
@@ -810,9 +815,9 @@ function serversPanel(ctx) {
   const remaining = (state) => {
     if (!state?.stopAt) return '';
     const s = Math.max(0, Math.round((state.stopAt - Date.now()) / 1000));
-    return ` · para em ${s} s`;
+    return tr('servers.stopsIn', { seconds: s });
   };
-  const stateText = (srv) => (srv.state ? `rodando${srv.state.port ? ` na porta ${srv.state.port}` : ''}${remaining(srv.state)}` : 'parado');
+  const stateText = (srv) => (srv.state ? `${srv.state.port ? tr('servers.runningOn', { port: String(srv.state.port) }) : tr('servers.running')}${remaining(srv.state)}` : tr('servers.stopped'));
 
   function renderRow(srv) {
     const row = rows.get(srv.kind);
@@ -856,13 +861,13 @@ function serversPanel(ctx) {
       }
       if (f.type === 'password') {
         // A senha guardada nunca vem para a tela: em branco mantém a atual.
-        const pw = secret(f.key, srv.config[`${f.key}Set`] ? 'em branco mantém' : '');
+        const pw = secret(f.key, srv.config[`${f.key}Set`] ? 'servers.blankKeeps' : '');
         inputs.set(f.key, pw.input);
         return field(f.label, pw.node);
       }
       if (f.type === 'dir') {
         const input = el('input', { name: f.key, value: value ?? '', autocomplete: 'off' });
-        const pick = el('button', { type: 'button', textContent: 'Escolher…' });
+        const pick = el('button', { type: 'button', i18n: 'servers.choose' });
         pick.addEventListener('click', async () => {
           const dir = await ctx.api.serversChooseDir(input.value);
           if (dir) input.value = dir;
@@ -879,18 +884,18 @@ function serversPanel(ctx) {
       return field(f.label, input);
     });
     const logBox = el('pre', { className: 'dns-result server-log', textContent: srv.log.join('\n') });
-    const clear = el('button', { type: 'button', className: 'link', textContent: 'limpar' });
+    const clear = el('button', { type: 'button', className: 'link', i18n: 'servers.clear' });
     clear.addEventListener('click', async () => {
       await ctx.api.serversClearLog(srv.kind);
       srv.log = [];
       logBox.textContent = '';
     });
     const node = el('div', { className: 'server-detail' },
-      el('h3', { textContent: `Servidor ${srv.title}` }),
+      el('h3', { textContent: tr('servers.title', { name: srv.title }) }),
       el('p', { className: 'muted', textContent: srv.description }),
       el('div', { className: 'tool-form' }, ...fields),
-      el('p', { className: 'muted', textContent: 'As alterações valem na próxima vez que o servidor for iniciado.' }),
-      el('div', { className: 'server-log-head' }, el('strong', { textContent: 'Saída do servidor' }), clear),
+      el('p', { className: 'muted', i18n: 'servers.applyNext' }),
+      el('div', { className: 'server-log-head' }, el('strong', { i18n: 'servers.output' }), clear),
       logBox,
     );
     detail = {
@@ -916,8 +921,8 @@ function serversPanel(ctx) {
     const list = el('div', { className: 'server-list' });
     for (const srv of servers) {
       const badge = el('span', { className: 'server-state' });
-      const startBtn = el('button', { type: 'button', className: 'primary', textContent: 'Iniciar' });
-      const stopBtn = el('button', { type: 'button', textContent: 'Parar' });
+      const startBtn = el('button', { type: 'button', className: 'primary', i18n: 'common.start' });
+      const stopBtn = el('button', { type: 'button', i18n: 'common.stop' });
       const name = el('button', { type: 'button', className: 'server-name', textContent: srv.title });
       const node = el('div', { className: 'server-row' }, name, badge, el('span', { className: 'row-actions' }, startBtn, stopBtn));
       node.dataset.kind = srv.kind;
@@ -941,7 +946,6 @@ function serversPanel(ctx) {
   });
 
   return {
-    title: 'Servidores',
     content: [body, status],
     onServersEvent: (ev) => {
       const srv = servers.find((s) => s.kind === ev.kind);
@@ -959,7 +963,7 @@ function serversPanel(ctx) {
 
 // ---------- VPN (motor IPsec do MultTerm) ----------
 
-const VPN_STATES = { connecting: 'Conectando…', connected: 'Conectada', disconnecting: 'Desconectando…', off: 'Desconectada' };
+const VPN_STATES = { connecting: 'vpn.state.connecting', connected: 'vpn.state.connected', disconnecting: 'vpn.state.disconnecting', off: 'vpn.state.off' };
 
 /**
  * Editor de site de VPN montado a partir do esquema do processo principal (campos, grupos,
@@ -976,12 +980,12 @@ async function siteEditor(ctx, name, { onSaved, onCancel, status }) {
     const value = site.values[f.key] ?? '';
     if (f.input === 'select') {
       const opts = [...f.options];
-      if (value && !opts.some(([v]) => v === value)) opts.push([value, `${value} (atual)`]);
+      if (value && !opts.some(([v]) => v === value)) opts.push([value, tr('vpn.currentValue', { value })]);
       return select(f.key, opts, value || opts[0][0]);
     }
     if (f.input === 'bool') return el('input', { type: 'checkbox', name: f.key, checked: value === '1' });
     if (f.input === 'secret') {
-      psk = secret(f.key, site.pskSet ? 'em branco mantém' : 'obrigatória');
+      psk = secret(f.key, site.pskSet ? 'servers.blankKeeps' : 'vpn.required');
       return psk.node;
     }
     return el('input', {
@@ -1024,18 +1028,17 @@ async function siteEditor(ctx, name, { onSaved, onCancel, status }) {
   const section = (g) => el('fieldset', { className: 'site-group' }, el('legend', { textContent: g.title }), el('div', { className: 'tool-form' }, ...g.nodes));
   const basic = [...groups.values()].filter((g) => !g.advanced);
   const advanced = [...groups.values()].filter((g) => g.advanced);
-  const save = el('button', { type: 'submit', className: 'primary', textContent: 'Salvar site' });
-  const cancel = el('button', { type: 'button', textContent: 'Cancelar' });
+  const save = el('button', { type: 'submit', className: 'primary', i18n: 'vpn.saveSite' });
+  const cancel = el('button', { type: 'button', i18n: 'common.cancel' });
   const form = el('form', { className: 'site-editor' },
-    el('h3', { textContent: name ? `Editar site "${name}"` : 'Novo site' }),
-    el('div', { className: 'tool-form' }, el('label', { className: 'wide' }, 'Nome do site', nameInput)),
+    el('h3', name ? { textContent: tr('vpn.editSite', { name }) } : { i18n: 'vpn.newSite' }),
+    el('div', { className: 'tool-form' }, el('label', { className: 'wide' }, el('span', { i18n: 'vpn.siteName' }), nameInput)),
     ...basic.map(section),
-    el('details', { className: 'site-advanced' }, el('summary', { textContent: 'Avançado (cliente, rede, fases 1 e 2, políticas)' }),
+    el('details', { className: 'site-advanced' }, el('summary', { i18n: 'vpn.advanced' }),
       ...advanced.map(section)),
     el('p', {
       className: 'muted',
-      textContent: 'Os valores precisam bater com a configuração do gateway. Opções que o editor não mostra (certificados, por ' +
-        'exemplo) são mantidas como estão no arquivo do site.',
+      i18n: 'vpn.editorHint',
     }),
     el('div', { className: 'actions' }, save, cancel),
   );
@@ -1051,7 +1054,7 @@ async function siteEditor(ctx, name, { onSaved, onCancel, status }) {
       values[f.key] = valueOf(f.key);
     }
     if (!name && visible('auth-mutual-psk') && !psk.input.value) {
-      status.textContent = 'Informe a chave compartilhada (PSK).';
+      status.textContent = tr('vpn.pskMissing');
       psk.input.focus();
       return;
     }
@@ -1075,7 +1078,7 @@ function vpnPanel(ctx, tab) {
   let onStatus = () => {};
 
   function renderUnsupported() {
-    body.replaceChildren(el('p', { textContent: 'A VPN do MultTerm só funciona no Windows (usa o adaptador Wintun).' }));
+    body.replaceChildren(el('p', { i18n: 'vpn.unsupported' }));
   }
 
   function renderForm(info) {
@@ -1083,24 +1086,23 @@ function vpnPanel(ctx, tab) {
       ...info.sites.map((s) => el('option', {
         value: s.name, textContent: `${s.name} — ${s.host}${s.port ? `:${s.port}` : ''}`,
       })));
-    const importBtn = el('button', { type: 'button', textContent: 'Importar site (.vpn)…' });
-    const newBtn = el('button', { type: 'button', textContent: 'Novo site' });
-    const editBtn = el('button', { type: 'button', textContent: 'Editar' });
-    const exportBtn = el('button', { type: 'button', textContent: 'Exportar…' });
-    const deleteBtn = el('button', { type: 'button', className: 'danger', textContent: 'Excluir' });
+    const importBtn = el('button', { type: 'button', i18n: 'vpn.import' });
+    const newBtn = el('button', { type: 'button', i18n: 'vpn.newSite' });
+    const editBtn = el('button', { type: 'button', i18n: 'menu.session.edit' });
+    const exportBtn = el('button', { type: 'button', i18n: 'vpn.export' });
+    const deleteBtn = el('button', { type: 'button', className: 'danger', i18n: 'common.delete' });
     const user = el('input', { name: 'user', autocomplete: 'off' });
     const pass = secret('password');
-    const connectBtn = el('button', { type: 'submit', className: 'primary', textContent: 'Conectar' });
-    const disconnectBtn = el('button', { type: 'button', textContent: 'Desconectar', disabled: true });
+    const connectBtn = el('button', { type: 'submit', className: 'primary', i18n: 'common.connect' });
+    const disconnectBtn = el('button', { type: 'button', i18n: 'vpn.disconnect', disabled: true });
     const state = el('p', { className: 'vpn-state' });
     const log = el('pre', { className: 'dns-result vpn-log' });
     const networks = el('div', { className: 'vpn-networks' });
-    const userField = field('Usuário', user);
-    const passField = field('Senha', pass.node);
+    const userField = field('form.user', user);
+    const passField = field('common.password', pass.node);
     const notice = el('p', {
       className: 'muted',
-      textContent: 'O MultTerm conecta sozinho (IPsec/IKEv1) e cria o adaptador "MultTerm VPN": o Windows pede permissão de ' +
-        'administrador (UAC) a cada conexão. A senha não é gravada. A conexão continua ao fechar esta aba e é encerrada ao sair do MultTerm.',
+      i18n: 'vpn.notice',
     });
 
     const current = () => info.sites.find((s) => s.name === site.value);
@@ -1112,7 +1114,7 @@ function vpnPanel(ctx, tab) {
       const inUse = vpnState && vpnState.state !== 'off' && vpnState.site === s?.name;
       editBtn.disabled = exportBtn.disabled = !s;
       deleteBtn.disabled = !s || !!inUse;
-      deleteBtn.title = inUse ? 'desconecte antes de excluir' : '';
+      deleteBtn.title = inUse ? tr('vpn.disconnectFirst') : '';
     };
     if (ctx.vpnSite && info.sites.some((s) => s.name === ctx.vpnSite)) site.value = ctx.vpnSite;
     site.addEventListener('change', () => {
@@ -1127,7 +1129,7 @@ function vpnPanel(ctx, tab) {
         if (!added) return;
         ctx.vpnSite = added.name;
         await load();
-        status.textContent = `Site "${added.name}" importado.`;
+        status.textContent = tr('vpn.siteImported', { name: added.name });
       } catch (err) {
         status.textContent = ctx.cleanError(err);
       }
@@ -1140,7 +1142,7 @@ function vpnPanel(ctx, tab) {
           onSaved: async (saved) => {
             ctx.vpnSite = saved.name;
             await load();
-            status.textContent = `Site "${saved.name}" salvo.`;
+            status.textContent = tr('vpn.siteSaved', { name: saved.name });
           },
           onCancel: () => load(),
         });
@@ -1155,19 +1157,19 @@ function vpnPanel(ctx, tab) {
     exportBtn.addEventListener('click', async () => {
       try {
         const path = await ctx.api.vpnSiteExport(site.value);
-        if (path) status.textContent = `Site exportado para ${path}`;
+        if (path) status.textContent = tr('vpn.siteExported', { path });
       } catch (err) {
         status.textContent = ctx.cleanError(err);
       }
     });
     deleteBtn.addEventListener('click', async () => {
       const name = site.value;
-      if (!confirm(`Excluir o site de VPN "${name}"?`)) return;
+      if (!confirm(tr('vpn.confirmDelete', { name }))) return;
       try {
         await ctx.api.vpnSiteDelete(name);
         ctx.vpnSite = undefined;
         await load();
-        status.textContent = `Site "${name}" excluído.`;
+        status.textContent = tr('vpn.siteDeleted', { name });
       } catch (err) {
         status.textContent = ctx.cleanError(err);
       }
@@ -1180,14 +1182,14 @@ function vpnPanel(ctx, tab) {
       networks.replaceChildren();
       const { ip, networks: nets } = await ctx.api.vpnNetworks().catch(() => ({ networks: [] }));
       if (!ip && !nets.length) return;
-      const tbl = table([{ key: 'network', label: 'Rede acessível pela VPN' }]);
+      const tbl = table([{ key: 'network', i18n: 'vpn.network' }]);
       for (const network of nets) {
-        const scan = el('button', { type: 'button', className: 'link', textContent: 'Escanear' });
+        const scan = el('button', { type: 'button', className: 'link', i18n: 'tools.scan' });
         scan.addEventListener('click', () => ctx.openTool('netscan', { network }));
         tbl.add({ network }, scan);
       }
       networks.replaceChildren(
-        ...(ip ? [el('p', { className: 'muted', textContent: `IP recebido na VPN: ${ip}` })] : []),
+        ...(ip ? [el('p', { className: 'muted', textContent: tr('vpn.ip', { ip }) })] : []),
         ...(nets.length ? [tbl.node] : []),
       );
     }
@@ -1198,7 +1200,7 @@ function vpnPanel(ctx, tab) {
       syncSite();
       const busy = s.state === 'connecting' || s.state === 'disconnecting';
       const up = s.state === 'connected';
-      state.textContent = `${s.site}: ${VPN_STATES[s.state] ?? s.state}${up && s.since ? ` desde ${new Date(s.since).toLocaleTimeString('pt-BR')}` : ''}`;
+      state.textContent = `${s.site}: ${VPN_STATES[s.state] ? tr(VPN_STATES[s.state]) : s.state}${up && s.since ? tr('vpn.since', { time: new Date(s.since).toLocaleTimeString(currentLang()) }) : ''}`;
       state.className = `vpn-state vpn-${s.state}`;
       if (s.error) status.textContent = s.error;
       log.textContent = s.log.trim();
@@ -1210,7 +1212,7 @@ function vpnPanel(ctx, tab) {
     };
 
     const form = el('form', { className: 'tool-form' },
-      el('label', { className: 'wide' }, 'Site', site),
+      el('label', { className: 'wide' }, el('span', { i18n: 'vpn.site' }), site),
       el('div', { className: 'actions site-actions' }, newBtn, editBtn, exportBtn, deleteBtn, importBtn),
       el('div', { className: 'break' }), userField, passField,
       el('div', { className: 'actions' }, connectBtn, disconnectBtn),
@@ -1235,7 +1237,7 @@ function vpnPanel(ctx, tab) {
       ...(ctx.vpnNotice ? [el('p', { className: 'notice', textContent: ctx.vpnNotice })] : []),
       ...(info.sites.length ? [form] : [
         el('p', {
-          textContent: 'Nenhum site de VPN configurado. Crie um aqui ou importe um arquivo .vpn.',
+          i18n: 'vpn.noSites',
         }),
         el('div', { className: 'actions' }, newBtn, importBtn),
       ]),
@@ -1246,7 +1248,7 @@ function vpnPanel(ctx, tab) {
   }
 
   async function load() {
-    status.textContent = 'Carregando os sites…';
+    status.textContent = tr('vpn.loading');
     try {
       const info = await ctx.api.vpnInfo();
       status.textContent = '';
@@ -1259,7 +1261,6 @@ function vpnPanel(ctx, tab) {
   load();
 
   return {
-    title: 'VPN',
     content: [body, status],
     onVpnStatus: (s) => onStatus(s),
   };
@@ -1270,12 +1271,12 @@ function vpnPanel(ctx, tab) {
 function wolPanel(ctx) {
   const withMac = (ctx.sessions ?? []).filter((s) => s.mac);
   const pick = el('select', { name: 'session' },
-    el('option', { value: '', textContent: withMac.length ? '— escolher —' : '(nenhuma sessão com MAC)' }),
+    el('option', { value: '', i18n: withMac.length ? 'wol.choose' : 'wol.noSessions' }),
     ...withMac.map((s, i) => el('option', { value: String(i), textContent: `${s.folder ? `${s.folder}/` : ''}${s.name} (${s.mac})` })));
   const mac = el('input', { name: 'mac', required: true, value: ctx.mac ?? '', placeholder: 'aa:bb:cc:dd:ee:ff', autocomplete: 'off' });
   const address = el('input', { name: 'address', value: '255.255.255.255', autocomplete: 'off' });
   const port = el('input', { name: 'port', type: 'number', min: 1, max: 65535, value: 9 });
-  const run = el('button', { type: 'submit', className: 'primary', textContent: 'Enviar' });
+  const run = el('button', { type: 'submit', className: 'primary', i18n: 'wol.send' });
   const status = statusLine();
   pick.addEventListener('change', () => {
     const s = withMac[Number(pick.value)];
@@ -1283,25 +1284,25 @@ function wolPanel(ctx) {
   });
 
   const form = el('form', { className: 'tool-form' },
-    field('Sessão', pick), field('MAC', mac), field('Broadcast', address), field('Porta UDP', port),
+    field('tabs.editor', pick), field('MAC', mac), field('Broadcast', address), field('wol.port', port),
     el('div', { className: 'actions' }, run),
   );
   const hint = el('p', {
     className: 'muted',
-    textContent: 'Envia o pacote mágico por UDP. 255.255.255.255 alcança a rede local; para outra sub-rede use o broadcast dela (ex.: 10.0.5.255), se o roteador permitir. A máquina precisa ter Wake-on-LAN ativo na BIOS/placa de rede. Cadastre o MAC na sessão para ligá-la pelo botão direito.',
+    i18n: 'wol.hint',
   });
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     run.disabled = true;
     try {
       const sent = await ctx.api.wol({ mac: mac.value, address: address.value, port: port.value });
-      status.textContent = `Pacote mágico enviado para ${sent.mac} via ${sent.address}:${sent.port}.`;
+      status.textContent = tr('wol.toolSent', { mac: sent.mac, address: sent.address, port: String(sent.port) });
     } catch (err) {
       status.textContent = ctx.cleanError(err);
     }
     run.disabled = false;
   });
-  return { title: 'Wake-on-LAN', content: [form, hint, status], focus: () => mac.focus() };
+  return { content: [form, hint, status], focus: () => mac.focus() };
 }
 
 // ---------- DNS ----------
@@ -1309,61 +1310,61 @@ function wolPanel(ctx) {
 const DNS_TYPES = ['A', 'AAAA', 'CNAME', 'MX', 'TXT', 'NS', 'SOA', 'SRV'];
 
 function dnsPanel(ctx) {
-  const name = el('input', { name: 'name', required: true, value: ctx.host ?? '', placeholder: 'nome ou IP (IP faz a consulta reversa)', autocomplete: 'off' });
+  const name = el('input', { name: 'name', required: true, value: ctx.host ?? '', i18nPlaceholder: 'dns.name.placeholder', autocomplete: 'off' });
   const type = el('select', { name: 'type' }, ...DNS_TYPES.map((t) => el('option', { value: t, textContent: t })));
-  const server = el('input', { name: 'server', placeholder: 'padrão do sistema (ou IP, ex.: 1.1.1.1)', autocomplete: 'off' });
-  const run = el('button', { type: 'submit', className: 'primary', textContent: 'Consultar' });
+  const server = el('input', { name: 'server', i18nPlaceholder: 'dns.server.placeholder', autocomplete: 'off' });
+  const run = el('button', { type: 'submit', className: 'primary', i18n: 'dns.query' });
   const status = statusLine();
   const out = el('pre', { className: 'dns-result' });
 
   const form = el('form', { className: 'tool-form' },
-    field('Nome ou IP', name), field('Tipo', type), field('Servidor DNS', server),
+    field('dns.name', name), field('form.type', type), field('dns.server', server),
     el('div', { className: 'actions' }, run),
   );
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     run.disabled = true;
-    status.textContent = 'Consultando…';
+    status.textContent = tr('tools.querying');
     out.textContent = '';
     try {
       const r = await ctx.api.dnsQuery(name.value, type.value, server.value);
-      status.textContent = `${r.query} ${r.type} via ${r.server}: ${r.records.length} registro(s)`;
-      out.textContent = r.records.join('\n') || '(nenhum registro)';
+      status.textContent = tr('dns.done', { query: r.query, type: r.type, server: r.server, count: r.records.length });
+      out.textContent = r.records.join('\n') || tr('dns.none');
     } catch (err) {
       status.textContent = ctx.cleanError(err);
     }
     run.disabled = false;
   });
 
-  return { title: 'Consulta DNS', content: [form, status, out], focus: () => name.focus() };
+  return { content: [form, status, out], focus: () => name.focus() };
 }
 
 // ---------- portas abertas locais ----------
 
 function localPortsPanel(ctx, tab) {
-  const filter = el('input', { type: 'search', placeholder: 'filtrar por porta, endereço ou processo', autocomplete: 'off' });
+  const filter = el('input', { type: 'search', i18nPlaceholder: 'localports.filter.placeholder', autocomplete: 'off' });
   const view = el('select', {},
-    el('option', { value: 'listen', textContent: 'Em escuta (TCP) e UDP' }),
-    el('option', { value: 'established', textContent: 'Conexões estabelecidas' }),
-    el('option', { value: 'all', textContent: 'Todas' }),
+    el('option', { value: 'listen', i18n: 'localports.view.listen' }),
+    el('option', { value: 'established', i18n: 'localports.view.established' }),
+    el('option', { value: 'all', i18n: 'localports.view.all' }),
   );
-  const refresh = el('button', { type: 'button', className: 'primary', textContent: 'Atualizar' });
+  const refresh = el('button', { type: 'button', className: 'primary', i18n: 'localports.refresh' });
   const auto = el('input', { type: 'checkbox' });
-  const csv = el('button', { type: 'button', textContent: 'Exportar CSV', disabled: true });
+  const csv = el('button', { type: 'button', i18n: 'tools.exportCsv', disabled: true });
   const status = statusLine();
   const tbl = table([
-    { key: 'proto', label: 'Protocolo' },
+    { key: 'proto', i18n: 'capture.protocol' },
     { key: 'local', label: 'Local' },
-    { key: 'remote', label: 'Remoto' },
-    { key: 'state', label: 'Estado' },
-    { key: 'process', label: 'Processo' },
+    { key: 'remote', i18n: 'localports.col.remote' },
+    { key: 'state', i18n: 'tools.col.state' },
+    { key: 'process', i18n: 'localports.col.process' },
     { key: 'pid', label: 'PID' },
   ]);
   let all = [];
   let timer = null;
 
   const endpoint = (a, p) => (p === null ? a || '*' : a.includes(':') ? `[${a}]:${p}` : `${a}:${p}`);
-  const STATE = { Listen: 'escutando', Established: 'estabelecida', TimeWait: 'time-wait', CloseWait: 'close-wait', Bound: 'aberta (UDP)' };
+  const STATE = { Listen: 'localports.state.listen', Established: 'localports.state.established', TimeWait: 'localports.state.timeWait', CloseWait: 'localports.state.closeWait', Bound: 'localports.state.bound' };
 
   function render() {
     const q = filter.value.trim().toLowerCase();
@@ -1380,13 +1381,13 @@ function localPortsPanel(ctx, tab) {
         local: endpoint(r.localAddress, r.localPort),
         // Em escuta (e UDP) não há par remoto: o sistema mostra 0.0.0.0:0, que só confunde.
         remote: r.proto === 'UDP' || r.state === 'Listen' ? '' : endpoint(r.remoteAddress, r.remotePort),
-        state: STATE[r.state] ?? r.state,
-        process: r.process || '(sem acesso)',
+        state: STATE[r.state] ? tr(STATE[r.state]) : r.state,
+        process: r.process || tr('localports.noAccess'),
         pid: r.pid,
       });
     }
     csv.disabled = shown.length === 0;
-    status.textContent = `${shown.length} de ${all.length} entradas · atualizado às ${new Date().toLocaleTimeString()}`;
+    status.textContent = tr('localports.status', { shown: shown.length, total: all.length, time: new Date().toLocaleTimeString(currentLang()) });
   }
 
   async function load() {
@@ -1410,13 +1411,12 @@ function localPortsPanel(ctx, tab) {
   csv.addEventListener('click', () => exportCsv(ctx, tbl, 'conexoes.csv', status));
 
   const bar = el('div', { className: 'tool-form' },
-    field('Mostrar', view), field('Filtro', filter),
-    el('label', { className: 'check' }, auto, ' atualizar a cada 5 s'),
+    field('localports.show', view), field('capture.filter', filter),
+    el('label', { className: 'check' }, auto, ' ', el('span', { i18n: 'localports.auto' })),
     el('div', { className: 'actions' }, refresh, csv),
   );
   load();
   return {
-    title: 'Portas locais',
     content: [bar, status, tbl.node],
     focus: () => filter.focus(),
     onClose: () => clearInterval(timer),
@@ -1442,37 +1442,37 @@ function loadPasswordPrefs() {
 function passwordPanel(ctx) {
   const prefs = loadPasswordPrefs();
   const number = (name, min, max) => el('input', { name, type: 'number', min, max, value: prefs[name], required: true });
-  const text = (name, placeholder) => el('input', { name, value: prefs[name], placeholder, autocomplete: 'off', spellcheck: false });
+  const text = (name, placeholder) => el('input', { name, value: prefs[name], i18nPlaceholder: placeholder, autocomplete: 'off', spellcheck: false });
   const check = (name, label) => {
     const input = el('input', { name, type: 'checkbox', checked: prefs[name] });
-    return { input, node: el('label', { className: 'check' }, input, label) };
+    return { input, node: el('label', { className: 'check' }, input, el('span', { i18n: label })) };
   };
 
   const length = number('length', 4, 128);
   const count = number('count', 1, 100);
-  const symbolSet = text('symbolSet', 'símbolos usados');
-  const exclude = text('exclude', 'ex.: %&');
+  const symbolSet = text('symbolSet', 'passwords.symbolSet.placeholder');
+  const exclude = text('exclude', 'passwords.exclude.placeholder');
   const boxes = {
-    upper: check('upper', 'Maiúsculas (A-Z)'),
-    lower: check('lower', 'Minúsculas (a-z)'),
-    digits: check('digits', 'Números (0-9)'),
-    symbols: check('symbols', 'Símbolos'),
-    excludeAmbiguous: check('excludeAmbiguous', 'Sem ambíguos (0 O o 1 l I |)'),
-    cliSafe: check('cliSafe', 'Segura para CLI de equipamento (sem ? aspas ` \\ e espaço)'),
-    requireEach: check('requireEach', 'Ao menos um de cada tipo'),
+    upper: check('upper', 'passwords.upper'),
+    lower: check('lower', 'passwords.lower'),
+    digits: check('digits', 'passwords.digits'),
+    symbols: check('symbols', 'passwords.symbols'),
+    excludeAmbiguous: check('excludeAmbiguous', 'passwords.excludeAmbiguous'),
+    cliSafe: check('cliSafe', 'passwords.cliSafe'),
+    requireEach: check('requireEach', 'passwords.requireEach'),
   };
-  const run = el('button', { type: 'submit', className: 'primary', textContent: 'Gerar' });
-  const copyAll = el('button', { type: 'button', textContent: 'Copiar todas', disabled: true });
-  const reset = el('button', { type: 'button', textContent: 'Restaurar padrões' });
+  const run = el('button', { type: 'submit', className: 'primary', i18n: 'passwords.generate' });
+  const copyAll = el('button', { type: 'button', i18n: 'passwords.copyAll', disabled: true });
+  const reset = el('button', { type: 'button', i18n: 'passwords.reset' });
   const status = statusLine();
   const meter = el('p', { className: 'password-strength' });
   const list = el('ol', { className: 'password-list' });
   let current = [];
 
   const form = el('form', { className: 'tool-form password-form' },
-    field('Comprimento', length), field('Quantidade', count),
+    field('passwords.length', length), field('passwords.count', count),
     el('div', { className: 'password-checks' }, boxes.upper.node, boxes.lower.node, boxes.digits.node, boxes.symbols.node),
-    field('Símbolos usados', symbolSet), field('Excluir caracteres', exclude),
+    field('passwords.symbolSet', symbolSet), field('passwords.exclude', exclude),
     el('div', { className: 'password-checks' }, boxes.excludeAmbiguous.node, boxes.cliSafe.node, boxes.requireEach.node),
     el('div', { className: 'actions' }, run, copyAll, reset),
   );
@@ -1485,7 +1485,7 @@ function passwordPanel(ctx) {
   async function copy(textToCopy, what) {
     try {
       await ctx.api.clipboardWrite(textToCopy);
-      status.textContent = `${what} copiada(s) para a área de transferência.`;
+      status.textContent = tr('passwords.copied', { what });
     } catch (err) {
       status.textContent = ctx.cleanError(err);
     }
@@ -1500,12 +1500,12 @@ function passwordPanel(ctx) {
       localStorage.setItem(PASSWORD_PREFS, JSON.stringify({ ...opts, length: Number(opts.length), count: Number(opts.count) }));
       current = r.passwords;
       list.replaceChildren(...r.passwords.map((pw) => {
-        const btn = el('button', { type: 'button', textContent: 'Copiar' });
-        btn.addEventListener('click', () => copy(pw, 'Senha'));
+        const btn = el('button', { type: 'button', i18n: 'common.copy' });
+        btn.addEventListener('click', () => copy(pw, tr('common.password')));
         return el('li', {}, el('code', { className: 'password', textContent: pw }), btn);
       }));
       meter.className = `password-strength strength-${r.strength.replace(' ', '-').normalize('NFD').replace(/[̀-ͯ]/g, '')}`;
-      meter.textContent = `Força: ${r.strength} (≈ ${Math.round(r.entropy)} bits, conjunto de ${r.poolSize} caracteres)`;
+      meter.textContent = tr('passwords.strength', { strength: tr(`passwords.strength.${r.strength.replace(' ', '-').normalize('NFD').replace(/[\u0300-\u036f]/g, '')}`), bits: Math.round(r.entropy), pool: r.poolSize });
       status.textContent = '';
     } catch (err) {
       current = [];
@@ -1524,7 +1524,7 @@ function passwordPanel(ctx) {
   form.addEventListener('change', () => {
     if (form.checkValidity()) void generate();
   });
-  copyAll.addEventListener('click', () => copy(current.join('\n'), `${current.length} senhas`));
+  copyAll.addEventListener('click', () => copy(current.join('\n'), tr('passwords.n', { count: current.length })));
   reset.addEventListener('click', () => {
     length.value = PASSWORD_DEFAULTS.length;
     count.value = PASSWORD_DEFAULTS.count;
@@ -1537,9 +1537,9 @@ function passwordPanel(ctx) {
 
   const hint = el('p', {
     className: 'muted',
-    textContent: 'As senhas são sorteadas pelo gerador criptográfico do sistema e não são gravadas em lugar nenhum; só as opções ficam lembradas.',
+    i18n: 'passwords.hint',
   });
-  return { title: 'Gerador de senhas', content: [form, meter, list, status, hint], focus: () => length.focus() };
+  return { content: [form, meter, list, status, hint], focus: () => length.focus() };
 }
 
 const PANELS = { portscan: portScanPanel, netscan: netScanPanel, dns: dnsPanel, snmp: snmpPanel, localports: localPortsPanel, wol: wolPanel, passwords: passwordPanel, capture: capturePanel, vpn: vpnPanel, servers: serversPanel, agent: agentPanel };
@@ -1547,10 +1547,11 @@ const PANELS = { portscan: portScanPanel, netscan: netScanPanel, dns: dnsPanel, 
 /** Cria o painel da ferramenta `kind` dentro de `tab.panel`; devolve os ganchos da aba. */
 export function buildToolPanel(kind, ctx, tab) {
   const make = PANELS[kind];
-  if (!make) throw new Error(`ferramenta desconhecida: ${kind}`);
+  if (!make) throw new Error(`unknown tool: ${kind}`);
   const p = make(ctx, tab);
-  tab.panel.append(el('div', { className: 'tool-body' }, el('h2', { textContent: p.title }), ...p.content));
+  tab.panel.append(el('div', { className: 'tool-body' }, el('h2', { i18n: toolTitleKey(kind) }), ...p.content));
   return p;
 }
 
-export const TOOL_TITLES = { portscan: 'Scanner de portas', netscan: 'Scanner de rede', dns: 'Consulta DNS', snmp: 'Consulta SNMP', localports: 'Portas locais', wol: 'Wake-on-LAN', passwords: 'Gerador de senhas', capture: 'Captura de pacotes', vpn: 'VPN', servers: 'Servidores', agent: 'Agente' };
+/** Chave do título da ferramenta (aba e cabeçalho do painel). */
+export const toolTitleKey = (kind) => `tools.title.${kind}`;
