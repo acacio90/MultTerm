@@ -1,11 +1,11 @@
 import { buildToolPanel, TOOL_TITLES } from './tools.js';
-import { initI18n } from './i18n.js';
+import { initI18n, onLanguageChange, t as tr } from './i18n.js';
 
 // Interface: árvore de sessões + formulário de edição + abas de terminal.
 const api = window.multterm;
 initI18n(api);
 // Cliente RDP fora do app: o do Windows (mstsc) ou, no Linux, o FreeRDP numa janela própria.
-const RDP_EXTERNAL = api.platform === 'win32' ? 'cliente do Windows' : 'FreeRDP em janela própria';
+const rdpExternal = () => tr(api.platform === 'win32' ? 'rdp.external.windows' : 'rdp.external.freerdp');
 const $ = (id) => document.getElementById(id);
 const collator = new Intl.Collator('pt-BR', { sensitivity: 'base', numeric: true });
 const DEFAULT_PORTS = { ssh: 22, rdp: 3389 };
@@ -176,9 +176,9 @@ function renderTree() {
 
   $('tree').replaceChildren(...items);
   $('status-count').textContent = state.filter
-    ? `${visible.length} de ${state.sessions.length} sessões`
-    : `${state.sessions.length} sessões · sem limite`;
-  if (state.multi.size) $('status-count').textContent += ` · ${state.multi.size} selecionadas`;
+    ? tr('status.filtered', { shown: visible.length, total: state.sessions.length })
+    : tr('status.count', { count: state.sessions.length });
+  if (state.multi.size) $('status-count').textContent += tr('status.selected', { count: state.multi.size });
   $('status-path').textContent = state.path;
   $('status-path').title = state.path;
 
@@ -193,7 +193,7 @@ const form = $('form');
 function showForm(session) {
   $('empty').hidden = true;
   form.hidden = false;
-  $('form-title').textContent = session ? session.name : 'Nova sessão';
+  $('form-title').textContent = session ? session.name : tr('menu.file.newSession');
   form.name.value = session?.name ?? '';
   form.folder.value = session?.folder ?? '';
   form.type.value = session?.type ?? 'ssh';
@@ -226,7 +226,7 @@ function updateTypeFields() {
   for (const el of form.querySelectorAll('.rdp-only')) el.hidden = type !== 'rdp';
   for (const el of form.querySelectorAll('.net-only')) el.hidden = serial;
   for (const el of form.querySelectorAll('.serial-only')) el.hidden = !serial;
-  $('host-label').textContent = serial ? 'Linha serial' : 'Host';
+  $('host-label').textContent = tr(serial ? 'form.serialLine' : 'form.host');
   form.host.placeholder = serial ? (api.platform === 'win32' ? 'COM3' : '/dev/ttyUSB0') : '';
   if (serial) {
     form.host.setAttribute('list', 'serial-lines');
@@ -243,10 +243,10 @@ async function refreshSerialPorts() {
     const ports = await api.serialPorts();
     $('serial-lines').replaceChildren(...ports.map((p) => Object.assign(document.createElement('option'), { value: p.path, label: p.label })));
     hint.textContent = ports.length
-      ? `Portas encontradas: ${ports.map((p) => (p.label ? `${p.path} (${p.label})` : p.path)).join(', ')}`
-      : 'Nenhuma porta serial encontrada. Conecte o cabo e escolha o tipo Serial de novo para atualizar a lista.';
+      ? tr('form.serialPorts.found', { ports: ports.map((p) => (p.label ? `${p.path} (${p.label})` : p.path)).join(', ') })
+      : tr('form.serialPorts.none');
   } catch (err) {
-    hint.textContent = `Não foi possível listar as portas seriais: ${cleanError(err)}`;
+    hint.textContent = tr('form.serialPorts.error', { error: cleanError(err) });
   }
 }
 
@@ -317,13 +317,18 @@ function select(key) {
   renderTree();
 }
 
+/** Dica do campo de chave: a chave padrão do arquivo, se houver, ou o agente SSH. */
+function setIdentityPlaceholder() {
+  form.identityFile.placeholder = state.defaults.identityFile
+    ? tr('form.identityFile.default', { key: state.defaults.identityFile })
+    : tr('form.identityFile.placeholder');
+}
+
 function apply(snapshot) {
   state.path = snapshot.path;
   state.sessions = snapshot.sessions;
   state.defaults = snapshot.defaults ?? {};
-  form.identityFile.placeholder = state.defaults.identityFile
-    ? `vazio = chave padrão (${state.defaults.identityFile})`
-    : '~/.ssh/id_ed25519 (vazio = agente SSH)';
+  setIdentityPlaceholder();
   // Pasta pendente que ganhou sessão passa a existir no arquivo.
   for (const p of [...pendingFolders]) if (hasSessions(p)) pendingFolders.delete(p);
   for (const k of [...state.multi]) if (!state.sessions.some((x) => keyOf(x) === k)) state.multi.delete(k);
@@ -346,7 +351,7 @@ async function save(event) {
   try {
     apply(await api.save([...others, session]));
     select(keyOf(session));
-    message('Sessão salva.');
+    message(tr('msg.sessionSaved'));
   } catch (err) {
     message(cleanError(err), 'error');
   }
@@ -356,7 +361,7 @@ async function save(event) {
  * Confirmação do MultTerm (no lugar do confirm do navegador): título, texto, lista de itens e um
  * botão de ação em vermelho. O foco começa em Cancelar, para Enter não confirmar por engano.
  */
-function askConfirm({ title, text, items = [], note = '', confirmLabel = 'Excluir' }) {
+function askConfirm({ title, text, items = [], note = '', confirmLabel = tr('common.delete') }) {
   const dialog = $('confirm-dialog');
   $('confirm-title').textContent = title;
   const parts = [Object.assign(document.createElement('p'), { textContent: text })];
@@ -364,7 +369,7 @@ function askConfirm({ title, text, items = [], note = '', confirmLabel = 'Exclui
     const ul = document.createElement('ul');
     const shown = items.slice(0, 12);
     for (const it of shown) ul.append(Object.assign(document.createElement('li'), { textContent: it }));
-    if (items.length > shown.length) ul.append(Object.assign(document.createElement('li'), { textContent: `… e mais ${items.length - shown.length}` }));
+    if (items.length > shown.length) ul.append(Object.assign(document.createElement('li'), { textContent: tr('confirm.more', { count: items.length - shown.length }) }));
     parts.push(ul);
   }
   if (note) parts.push(Object.assign(document.createElement('p'), { className: 'muted', textContent: note }));
@@ -408,11 +413,11 @@ async function deleteSessions(sessions) {
   const describe = (s) => `${s.name} — ${s.folder ? `${s.folder} · ` : ''}${s.type.toUpperCase()} ${s.host}`;
   const withTabs = sessions.filter((s) => tabsOfSession(s).length);
   const ok = await askConfirm({
-    title: one ? 'Excluir sessão' : `Excluir ${sessions.length} sessões`,
-    text: one ? 'A sessão abaixo será removida do arquivo de sessões:' : 'As sessões abaixo serão removidas do arquivo de sessões:',
+    title: one ? tr('delete.one.title') : tr('delete.many.title', { count: sessions.length }),
+    text: tr(one ? 'delete.one.text' : 'delete.many.text'),
     items: sessions.map(describe),
     note: withTabs.length
-      ? `${withTabs.length === 1 ? 'Há uma aba aberta' : `Há abas abertas de ${withTabs.length} delas`}: as abas continuam abertas; só a sessão sai do arquivo.`
+      ? tr(withTabs.length === 1 ? 'delete.openTab' : 'delete.openTabs', { count: withTabs.length })
       : '',
   });
   if (!ok) return;
@@ -423,7 +428,7 @@ async function deleteSessions(sessions) {
     apply(await api.save(state.sessions.filter((s) => !gone.has(keyOf(s)))));
     state.multi.clear();
     renderTree();
-    message(one ? `Sessão "${sessions[0].name}" excluída.` : `${sessions.length} sessões excluídas.`);
+    message(one ? tr('delete.one.done', { name: sessions[0].name }) : tr('delete.many.done', { count: sessions.length }));
   } catch (err) {
     message(cleanError(err), 'error');
   }
@@ -443,7 +448,7 @@ async function connect(session, { external = false, multimon = session.type === 
   if (session.vpn && !(vpnStatus?.site === session.vpn && vpnStatus.state === 'connected')) {
     openToolTab('vpn', {
       vpnSite: session.vpn,
-      vpnNotice: `A sessão "${session.name}" usa a VPN "${session.vpn}". Ela abre assim que a VPN conectar.`,
+      vpnNotice: tr('connect.vpnNotice', { name: session.name, vpn: session.vpn }),
       vpnThen: () => connect(session, { external, multimon }),
     });
     return;
@@ -464,7 +469,7 @@ async function connect(session, { external = false, multimon = session.type === 
   clearMessages();
   try {
     const { warnings } = await api.connect(session, session.type === 'rdp' ? { multimon } : undefined);
-    message(`Conectando a ${session.name}…`);
+    message(tr('common.connectingTo', { name: session.name }));
     for (const w of warnings) message(w, 'warn');
   } catch (err) {
     message(cleanError(err), 'error');
@@ -480,7 +485,7 @@ async function connectMany(sessions) {
     if (session.vpn && !(vpnStatus?.site === session.vpn && vpnStatus.state === 'connected')) {
       openToolTab('vpn', {
         vpnSite: session.vpn,
-        vpnNotice: `${sessions.length - i} sessão(ões) usam a VPN "${session.vpn}". Elas abrem assim que a VPN conectar.`,
+        vpnNotice: tr('connect.vpnNoticeMany', { count: sessions.length - i, vpn: session.vpn }),
         vpnThen: () => connectMany(sessions.slice(i)),
       });
       return;
@@ -508,7 +513,7 @@ let layout = readLayout();
 let panes = [null, null]; // id da aba em cada metade
 let focusedPane = 0;
 const paneCount = () => (layout === 'single' ? 1 : 2);
-const paneName = (i) => (layout === 'rows' ? ['de cima', 'de baixo'] : ['esquerda', 'direita'])[i];
+const paneName = (i) => tr((layout === 'rows' ? ['tabs.pane.top', 'tabs.pane.bottom'] : ['tabs.pane.left', 'tabs.pane.right'])[i]);
 /** Primeira metade sem aba (começando pela em foco), ou -1. */
 const emptyPane = () => [focusedPane, 1 - focusedPane].find((i) => i < paneCount() && !tabsById.has(panes[i])) ?? -1;
 
@@ -545,7 +550,8 @@ function renderPanes() {
     }
     if (!empty) {
       empty = Object.assign(document.createElement('div'), { id: `pane-empty-${i}`, className: 'pane-empty' });
-      empty.textContent = 'Arraste uma aba para cá ou clique numa aba.';
+      empty.dataset.i18n = 'tabs.dropHere';
+      empty.textContent = tr('tabs.dropHere');
       empty.addEventListener('mousedown', () => {
         focusedPane = i;
         renderPanes();
@@ -641,7 +647,7 @@ function clickTab(tab) {
 function paneItems(tab) {
   return [0, 1].map((i) => {
     const there = tabsById.get(panes[i]);
-    const label = `Mostrar na metade ${paneName(i)}${there && there !== tab ? ` (no lugar de ${there.title})` : ''}`;
+    const label = tr('tabs.showInPane', { pane: paneName(i) }) + (there && there !== tab ? tr('tabs.instead', { title: there.title }) : '');
     return Object.assign(menuItem(label, () => showTabIn(tab, i)), { disabled: there === tab });
   });
 }
@@ -701,7 +707,7 @@ function createTab({ title, tooltip = '', panelClass }) {
   const close = document.createElement('span');
   close.className = 'close';
   close.textContent = '×';
-  close.title = 'Fechar';
+  close.title = tr('common.close');
   tab.button.append(label, close);
   tab.button.addEventListener('click', (e) => (e.target === close ? closeTab(tab) : clickTab(tab)));
   tab.button.addEventListener('auxclick', (e) => {
@@ -866,8 +872,8 @@ async function sendBreak(tab) {
 function markEnded(tab, code) {
   tab.running = false;
   tab.button.classList.add('ended');
-  const detail = code === null ? '' : ` (código ${code})`;
-  tab.term.writeln(`\r\n\x1b[90m[${tab.endedText}${detail}. Pressione R para ${tab.restartText}.]\x1b[0m`);
+  const detail = code === null ? '' : tr('term.exitCode', { code: String(code) });
+  tab.term.writeln(`\r\n\x1b[90m[${tr('term.ended', { ended: tab.endedText, detail, restart: tab.restartText })}]\x1b[0m`);
 }
 
 function showNotice(tab, warnings) {
@@ -879,7 +885,7 @@ function showNotice(tab, warnings) {
   const close = document.createElement('button');
   close.type = 'button';
   close.textContent = '×';
-  close.title = 'Fechar aviso';
+  close.title = tr('term.closeNotice');
   close.addEventListener('click', () => {
     tab.notice.hidden = true;
     tab.term.focus();
@@ -907,7 +913,7 @@ async function startTab(tab) {
  * Aba com terminal embutido. `open(id, cols, rows)` inicia o processo no processo principal
  * (sessão SSH ou ferramenta como ping/traceroute).
  */
-async function openTerminalTab({ title, tooltip, open, spec, adopt, endedText = 'sessão encerrada', restartText = 'reconectar' }) {
+async function openTerminalTab({ title, tooltip, open, spec, adopt, endedText = tr('term.sessionEnded'), restartText = tr('term.reconnect') }) {
   const tab = createTab({ title, tooltip, panelClass: 'term-panel' });
   Object.assign(tab, { open: open ?? openFor(spec), spec, endedText, restartText, running: false, started: false });
 
@@ -988,7 +994,7 @@ function openFor(spec) {
   if (spec?.type === 'ssh' || spec?.type === 'serial') return (id, cols, rows) => api.termOpen(id, spec.session, cols, rows);
   if (spec?.type === 'local') return (id, cols, rows) => api.termOpenLocal(id, spec.kind, cols, rows);
   if (spec?.type === 'diag') return (id, cols, rows) => api.termOpenTool(id, spec.req, cols, rows);
-  return async () => { throw new Error('esta aba não pode ser reaberta aqui'); };
+  return async () => { throw new Error(tr('term.cannotReopen')); };
 }
 
 /** Assume um processo que veio de outra janela: redesenha a tela e segue a sessão. */
@@ -1052,35 +1058,35 @@ function openTabMenu(e, tab) {
   const at = order.indexOf(tab);
   const moveItem = (label, enabled, fn) => Object.assign(menuItem(label, fn), { disabled: !enabled });
   const nodes = [
-    moveItem('Mover para a esquerda', at > 0, () => moveTab(tab, at - 1)),
-    moveItem('Mover para a direita', at < order.length - 1, () => moveTab(tab, at + 1)),
-    moveItem('Mover para o início', at > 0, () => moveTab(tab, 0)),
-    moveItem('Mover para o fim', at < order.length - 1, () => moveTab(tab, order.length - 1)),
+    moveItem(tr('tabs.move.left'), at > 0, () => moveTab(tab, at - 1)),
+    moveItem(tr('tabs.move.right'), at < order.length - 1, () => moveTab(tab, at + 1)),
+    moveItem(tr('tabs.move.start'), at > 0, () => moveTab(tab, 0)),
+    moveItem(tr('tabs.move.end'), at < order.length - 1, () => moveTab(tab, order.length - 1)),
     document.createElement('hr'),
   ];
   if (paneCount() > 1) nodes.push(...paneItems(tab), document.createElement('hr'));
   // Só abas de terminal mudam de janela.
   if (tab.term) {
     nodes.push(api.isDetached
-      ? menuItem('Devolver à janela principal', () => api.termReattach(tab.id, tabMeta(tab)).catch((err) => tab.term.writeln(`\x1b[31m${cleanError(err)}\x1b[0m`)))
-      : menuItem('Abrir em janela separada', () => api.termDetach(tab.id, tabMeta(tab)).catch((err) => tab.term.writeln(`\x1b[31m${cleanError(err)}\x1b[0m`))));
+      ? menuItem(tr('tabs.reattach'), () => api.termReattach(tab.id, tabMeta(tab)).catch((err) => tab.term.writeln(`\x1b[31m${cleanError(err)}\x1b[0m`)))
+      : menuItem(tr('tabs.detach'), () => api.termDetach(tab.id, tabMeta(tab)).catch((err) => tab.term.writeln(`\x1b[31m${cleanError(err)}\x1b[0m`))));
   }
   if (tab.spec?.type === 'serial') {
     nodes.push(
       // Como o "Break" dos comandos especiais do PuTTY (ex.: recuperação de senha do Cisco).
-      Object.assign(menuItem('Enviar Break', () => sendBreak(tab)), { disabled: !tab.running }),
+      Object.assign(menuItem(tr('tabs.sendBreak'), () => sendBreak(tab)), { disabled: !tab.running }),
       document.createElement('hr'),
     );
   }
   if (tab.kind === 'rdp') {
     nodes.push(
       // Pelo teclado, Ctrl+Alt+Del fica no Windows local.
-      Object.assign(menuItem('Enviar Ctrl+Alt+Del', () => sendCtrlAltDel(tab)), { disabled: !tab.running }),
-      menuItem('Abrir em todos os monitores', () => connect(tab.session, { multimon: true })),
+      Object.assign(menuItem(tr('tabs.sendCtrlAltDel'), () => sendCtrlAltDel(tab)), { disabled: !tab.running }),
+      menuItem(tr('tabs.multimon'), () => connect(tab.session, { multimon: true })),
       document.createElement('hr'),
     );
   }
-  nodes.push(menuItem('Fechar aba', () => closeTab(tab)));
+  nodes.push(menuItem(tr('tabs.close'), () => closeTab(tab)));
   showMenu(e.clientX, e.clientY, nodes);
 }
 
@@ -1092,8 +1098,8 @@ api.onTermReleased((id) => {
 // Uma aba chegando de outra janela.
 api.onTermAdopt((offer) => {
   const meta = offer.meta ?? {};
-  if (api.isDetached) document.title = `${meta.title ?? 'terminal'} — MultTerm`;
-  void openTerminalTab({ title: meta.title ?? 'terminal', tooltip: meta.tooltip ?? '', spec: meta.spec, endedText: meta.endedText, restartText: meta.restartText, adopt: offer });
+  if (api.isDetached) document.title = `${meta.title ?? tr('term.default')} — MultTerm`;
+  void openTerminalTab({ title: meta.title ?? tr('term.default'), tooltip: meta.tooltip ?? '', spec: meta.spec, endedText: meta.endedText, restartText: meta.restartText, adopt: offer });
 });
 if (api.isDetached) document.body.classList.add('detached');
 
@@ -1115,16 +1121,16 @@ api.onReturnTabs(() => {
   setTimeout(() => api.closeWindowNow(), 5000);
 });
 
-const LOCAL_TITLES = { powershell: 'PowerShell', cmd: 'Prompt de comando', wsl: 'WSL', shell: 'Terminal', agent: 'Agente' };
+const localTitle = (kind) => (kind === 'agent' ? tr('toolbar.agent') : ['powershell', 'cmd', 'wsl', 'shell'].includes(kind) ? tr(`menu.tools.local.${kind}`) : kind);
 
 /** Terminal local (PowerShell, cmd, WSL; no Linux, o shell do usuário) ou o agente numa aba local. */
 function openLocalTab(kind) {
   return openTerminalTab({
     spec: { type: 'local', kind },
-    title: LOCAL_TITLES[kind] ?? kind,
-    tooltip: kind === 'agent' ? 'agente de IA (o shell continua aberto quando ele termina)' : 'terminal local',
-    endedText: kind === 'agent' ? 'agente encerrado' : 'terminal encerrado',
-    restartText: 'abrir de novo',
+    title: localTitle(kind),
+    tooltip: tr(kind === 'agent' ? 'term.agent.tooltip' : 'term.local.tooltip'),
+    endedText: tr(kind === 'agent' ? 'term.agent.ended' : 'term.local.ended'),
+    restartText: tr('term.openAgain'),
   });
 }
 
@@ -1134,8 +1140,8 @@ function openSessionTab(session) {
       spec: { type: 'serial', session },
       title: session.name,
       tooltip: describeTarget(session),
-      endedText: 'porta serial fechada',
-      restartText: 'abrir de novo',
+      endedText: tr('term.serial.ended'),
+      restartText: tr('term.openAgain'),
     });
   }
   return openTerminalTab({
@@ -1172,7 +1178,7 @@ function rdpStatus(tab, text, { error = '', log = '', actions = [] } = {}) {
   if (log) {
     const details = document.createElement('details');
     details.append(
-      Object.assign(document.createElement('summary'), { textContent: 'Detalhes técnicos' }),
+      Object.assign(document.createElement('summary'), { textContent: tr('rdp.details') }),
       Object.assign(document.createElement('pre'), { textContent: log }),
     );
     parts.push(details);
@@ -1194,7 +1200,7 @@ function rdpStatus(tab, text, { error = '', log = '', actions = [] } = {}) {
 function askRdpCredentials(session, user) {
   const dialog = $('rdp-auth-dialog');
   const authForm = $('rdp-auth-form');
-  $('rdp-auth-title').textContent = `Conectar a ${session.name}`;
+  $('rdp-auth-title').textContent = tr('rdp.connectTo', { name: session.name });
   authForm.rdpUser.value = user ?? session.user ?? '';
   authForm.rdpPassword.value = '';
   return new Promise((resolve) => {
@@ -1225,7 +1231,7 @@ async function startRdp(tab) {
   if (!tab.credentials) {
     const credentials = await askRdpCredentials(tab.session, tab.lastUser);
     if (!credentials) {
-      endRdp(tab, { normal: false, message: 'conexão cancelada' });
+      endRdp(tab, { normal: false, message: tr('rdp.cancelled') });
       return;
     }
     tab.credentials = credentials;
@@ -1234,7 +1240,7 @@ async function startRdp(tab) {
   tab.running = true;
   tab.lastView = '';
   tab.button.classList.remove('ended');
-  rdpStatus(tab, `Conectando a ${tab.session.host}…`);
+  rdpStatus(tab, tr('common.connectingTo', { name: tab.session.host }));
   await new Promise(requestAnimationFrame); // espera o layout da aba
   try {
     await api.rdpOpen(tab.id, tab.session, rdpView(tab), tab.credentials);
@@ -1253,15 +1259,13 @@ function endRdp(tab, end) {
   if (RDP_AUTH_ERRORS.has(end.code)) tab.credentials = null;
   // ERRCONNECT_TLS_CONNECT_FAILED: em geral, servidor que só fala TLS 1.0.
   const tlsFailed = end.code === 0x20008 && !tab.session.legacyTls;
-  rdpStatus(tab, 'Sessão RDP encerrada.', {
-    error: end.normal ? '' : end.message + (tlsFailed
-      ? `. Servidores Windows antigos só aceitam TLS 1.0, que o MultTerm recusa por padrão${api.platform === 'win32' ? '; o cliente do Windows aceita' : ''}.`
-      : ''),
+  rdpStatus(tab, tr('rdp.ended'), {
+    error: end.normal ? '' : end.message + (tlsFailed ? tr(api.platform === 'win32' ? 'rdp.tlsOld.windows' : 'rdp.tlsOld') : ''),
     log: end.normal ? '' : end.log,
     actions: [
-      ...(tlsFailed ? [['Permitir TLS antigo nesta sessão e reconectar', () => allowLegacyTls(tab), true]] : []),
-      ['Reconectar', () => startRdp(tab), !tlsFailed],
-      [`Abrir no ${RDP_EXTERNAL}`, () => connect(tab.session, { external: true, multimon: false })],
+      ...(tlsFailed ? [[tr('rdp.allowTls'), () => allowLegacyTls(tab), true]] : []),
+      [tr('rdp.reconnect'), () => startRdp(tab), !tlsFailed],
+      [tr('rdp.openExternal', { client: rdpExternal() }), () => connect(tab.session, { external: true, multimon: false })],
     ],
   });
 }
@@ -1281,7 +1285,7 @@ async function allowLegacyTls(tab) {
     tab.session = await updateSession(tab.session, { legacyTls: true });
     await startRdp(tab);
   } catch (err) {
-    rdpStatus(tab, 'Não foi possível gravar a sessão.', { error: cleanError(err) });
+    rdpStatus(tab, tr('rdp.saveFailed'), { error: cleanError(err) });
   }
 }
 
@@ -1371,11 +1375,11 @@ api.onTermExit((id, code) => {
 /** Faixa na aba: o servidor só fala algoritmos antigos; um clique os permite nesta sessão. */
 function offerLegacySsh(tab) {
   const text = document.createElement('span');
-  text.textContent = 'O servidor só oferece algoritmos antigos (SHA-1, ssh-rsa, CBC), que o SSH recusa por padrão. Comum em switches e equipamentos antigos.';
+  text.textContent = tr('ssh.legacy.text');
   const allow = document.createElement('button');
   allow.type = 'button';
   allow.className = 'primary';
-  allow.textContent = 'Permitir algoritmos antigos nesta sessão e reconectar';
+  allow.textContent = tr('ssh.legacy.allow');
   allow.addEventListener('click', async () => {
     try {
       const session = await updateSession(tab.spec.session, { legacySsh: true });
@@ -1418,7 +1422,7 @@ async function importVpnSite() {
   clearMessages();
   try {
     const site = await api.vpnImport();
-    if (site) message(`Site de VPN "${site.name}" importado. Conecte pelo botão VPN, na barra superior.`);
+    if (site) message(tr('vpn.imported', { name: site.name }));
   } catch (err) {
     message(cleanError(err), 'error');
   }
@@ -1429,7 +1433,7 @@ async function exportVpnSites() {
   clearMessages();
   try {
     const result = await api.vpnExportAll();
-    if (result) message(`${result.count} site(s) de VPN exportado(s) para ${result.dir} (os arquivos contêm a chave compartilhada; guarde com cuidado).`);
+    if (result) message(tr('vpn.exported', { count: result.count, dir: result.dir }));
   } catch (err) {
     message(cleanError(err), 'error');
   }
@@ -1441,8 +1445,8 @@ async function exportBackup() {
   try {
     const r = await api.exportBackup();
     if (!r) return;
-    message(`Backup salvo em ${r.path}: ${r.sessions} sessão(ões), ${r.vpnSites} site(s) de VPN e ${r.servers} servidor(es) configurado(s).`);
-    message('O backup contém as chaves compartilhadas das VPNs; guarde com cuidado. Senhas dos servidores e o token do agente não vão no backup (são cifrados para este usuário do Windows).', 'warn');
+    message(tr('backup.saved', { path: r.path, sessions: r.sessions, sites: r.vpnSites, servers: r.servers }));
+    message(tr('backup.savedWarning'), 'warn');
   } catch (err) {
     message(cleanError(err), 'error');
   }
@@ -1451,13 +1455,13 @@ async function exportBackup() {
 async function importBackup() {
   showEditor();
   clearMessages();
-  if (!confirm('Importar um backup completo?\n\nSessões e sites de VPN que já existem são mantidos (só os novos entram). As configurações dos servidores e a escolha do agente são substituídas pelas do backup.')) return;
+  if (!confirm(tr('backup.confirmImport'))) return;
   try {
     const r = await api.importBackup();
     if (!r) return;
     apply(r);
-    message(`Backup importado: ${r.added} sessão(ões) nova(s) (${r.skipped} já existiam), ${r.sites.added} site(s) de VPN novo(s) (${r.sites.skipped} já existiam) e ${r.servers} servidor(es) configurado(s).`);
-    if (r.servers) message('Senhas dos servidores não vêm no backup: preencha de novo ao iniciar cada um.', 'warn');
+    message(tr('backup.imported', { added: r.added, skipped: r.skipped, sitesAdded: r.sites.added, sitesSkipped: r.sites.skipped, servers: r.servers }));
+    if (r.servers) message(tr('backup.serverPasswords'), 'warn');
   } catch (err) {
     message(cleanError(err), 'error');
   }
@@ -1470,8 +1474,7 @@ async function importSessions() {
     const result = await api.importSessions();
     if (!result) return;
     apply(result);
-    const origem = result.format === 'inventory' ? ' do inventário' : '';
-    message(`${result.added} sessões importadas${origem}, ${result.skipped} já existiam.`);
+    message(tr(result.format === 'inventory' ? 'import.doneInventory' : 'import.done', { added: result.added, skipped: result.skipped }));
     for (const w of result.warnings) message(w, 'warn');
   } catch (err) {
     message(cleanError(err), 'error');
@@ -1503,8 +1506,8 @@ async function importZabbix() {
   zform.user.value = config.user;
   zform.token.value = '';
   zform.password.value = '';
-  zform.token.placeholder = config.hasToken ? 'guardado (em branco = manter)' : '';
-  zform.password.placeholder = config.hasPassword ? 'guardada (em branco = manter)' : '';
+  zform.token.placeholder = config.hasToken ? tr('zabbix.tokenSaved') : '';
+  zform.password.placeholder = config.hasPassword ? tr('zabbix.passwordSaved') : '';
   zform.insecure.checked = config.insecure;
   zform.rootFolder.value = config.rootFolder;
   $('zabbix-filter').value = '';
@@ -1544,7 +1547,7 @@ async function importZabbix() {
         label.dataset.name = g.name.toLowerCase();
         return label;
       }));
-      $('zabbix-version').textContent = `Zabbix ${version}: ${groups.length} grupo(s) com hosts. Um host em vários grupos marcados entra em cada pasta; grupos desmarcados saem da árvore.`;
+      $('zabbix-version').textContent = tr('zabbix.version', { version, count: groups.length });
       box.hidden = false;
       updateImport();
     } catch (err) {
@@ -1600,11 +1603,11 @@ async function confirmZabbixSync(req, preview) {
   const changes = preview.added + preview.updated + preview.removed.length;
   if (changes) {
     const ok = await askConfirm({
-      title: 'Sincronizar com o Zabbix',
-      text: `${preview.hosts} hosts no Zabbix: ${preview.added} sessão(ões) nova(s), ${preview.updated} atualizada(s) e ${preview.removed.length} removida(s).`,
-      items: preview.removed.map((key) => `remover: ${key}`),
-      note: 'Endereço, nome e pasta vêm do Zabbix; tipo, chave, VPN e opções editados no MultTerm são mantidos. Sessões criadas à mão não são alteradas.',
-      confirmLabel: 'Sincronizar',
+      title: tr('menu.file.import.zabbixSync'),
+      text: tr('zabbix.preview', { hosts: preview.hosts, added: preview.added, updated: preview.updated, removed: preview.removed.length }),
+      items: preview.removed.map((key) => tr('zabbix.remove', { key })),
+      note: tr('zabbix.previewNote'),
+      confirmLabel: tr('zabbix.syncButton'),
     });
     if (!ok) return;
   }
@@ -1612,8 +1615,8 @@ async function confirmZabbixSync(req, preview) {
     const result = await api.zabbixSync({ ...req, apply: true });
     apply(result);
     message(changes
-      ? `Zabbix sincronizado: ${result.added} nova(s), ${result.updated} atualizada(s), ${result.removed.length} removida(s).`
-      : 'Zabbix sincronizado: nada mudou.');
+      ? tr('zabbix.synced', { added: result.added, updated: result.updated, removed: result.removed.length })
+      : tr('zabbix.syncedNothing'));
     for (const w of result.warnings) message(w, 'warn');
   } catch (err) {
     message(cleanError(err), 'error');
@@ -1680,7 +1683,7 @@ function editDefaultKey() {
     const identityFile = keyForm.defaultKey.value.trim();
     try {
       apply(await api.setDefaults(identityFile ? { identityFile } : {}));
-      message(identityFile ? `Chave SSH padrão: ${identityFile}` : 'Sem chave SSH padrão: as sessões sem chave própria usam o agente SSH.');
+      message(identityFile ? tr('key.set', { key: identityFile }) : tr('key.cleared'));
     } catch (err) {
       message(cleanError(err), 'error');
     }
@@ -1702,7 +1705,10 @@ $('btn-external').addEventListener('click', () => {
 
 const help = $('help');
 
+let lastUpdateStatus = null;
+
 function renderUpdate(status) {
+  lastUpdateStatus = status;
   const text = $('update-text');
   const progress = $('update-progress');
   $('update-badge').hidden = !['available', 'downloaded'].includes(status.state);
@@ -1716,23 +1722,23 @@ function renderUpdate(status) {
       text.textContent = status.message;
       break;
     case 'checking':
-      text.textContent = 'Procurando atualizações…';
+      text.textContent = tr('update.checking');
       break;
     case 'available':
-      text.textContent = `Nova versão disponível: ${status.version}.` + (status.notes ? `\n${status.notes}` : '');
+      text.textContent = tr('update.available', { version: status.version }) + (status.notes ? `\n${status.notes}` : '');
       break;
     case 'not-available':
-      text.textContent = 'Você está usando a versão mais recente.';
+      text.textContent = tr('update.latest');
       break;
     case 'downloading':
-      text.textContent = `Baixando atualização… ${status.percent}%`;
+      text.textContent = tr('update.downloading', { percent: status.percent });
       progress.value = status.percent;
       break;
     case 'downloaded':
-      text.textContent = `Versão ${status.version} baixada. Reinicie para instalar (as abas abertas serão fechadas).`;
+      text.textContent = tr('update.downloaded', { version: status.version });
       break;
     case 'error':
-      text.textContent = `Não foi possível verificar/baixar: ${status.message}`;
+      text.textContent = tr('update.error', { error: status.message });
       break;
     default:
       text.textContent = '';
@@ -1751,8 +1757,8 @@ async function openHelp() {
     $('help-platform').textContent = info.platform;
     $('help-runtime').textContent = `Electron ${info.electron} · Chromium ${info.chrome} · Node ${info.node}`;
     $('help-agent').textContent = info.agent.available
-      ? info.agent.keys.length === 1 ? '1 chave carregada' : `${info.agent.keys.length} chaves carregadas`
-      : `indisponível (${info.agent.message})`;
+      ? tr(info.agent.keys.length === 1 ? 'help.agent.oneKey' : 'help.agent.keys', { count: info.agent.keys.length })
+      : tr('help.agent.unavailable', { error: info.agent.message });
     $('help-agent').title = info.agent.available ? info.agent.keys.join('\n') : '';
   } catch (err) {
     $('help-agent').textContent = cleanError(err);
@@ -1771,7 +1777,7 @@ $('btn-check').addEventListener('click', async () => renderUpdate(await api.chec
 $('btn-download').addEventListener('click', async () => renderUpdate(await api.downloadUpdate()));
 $('btn-install').addEventListener('click', () => {
   const open = [...tabsById.values()].filter((t) => t.running).length;
-  if (open && !confirm(`Há ${open} sessão(ões) aberta(s). Reiniciar e instalar mesmo assim?`)) return;
+  if (open && !confirm(tr('update.confirmRestart', { count: open }))) return;
   api.installUpdate();
 });
 $('btn-releases').addEventListener('click', () => api.openRepo('/releases'));
@@ -1789,7 +1795,7 @@ async function exportSessions(folder = '') {
   clearMessages();
   try {
     const result = await api.exportSessions(folder);
-    if (result) message(`${result.count} sessão(ões) exportada(s) para ${result.path}`);
+    if (result) message(tr('export.done', { count: result.count, path: result.path }));
   } catch (err) {
     message(cleanError(err), 'error');
   }
@@ -1802,9 +1808,9 @@ const joinFolder = (parent, name) => (parent ? `${parent}/${name}` : name);
 const folderExists = (path) => pendingFolders.has(path) || hasSessions(path);
 
 function folderNameError(name) {
-  if (!name) return 'informe um nome';
-  if (/[\\/]/.test(name)) return 'o nome não pode ter / nem \\ (crie um nível de cada vez)';
-  if (name.length > 100) return 'nome longo demais (máximo 100 caracteres)';
+  if (!name) return tr('folder.error.empty');
+  if (/[\\/]/.test(name)) return tr('folder.error.slash');
+  if (name.length > 100) return tr('folder.error.long');
   return '';
 }
 
@@ -1853,8 +1859,8 @@ function openFolderMenu(e, folder) {
   e.stopPropagation();
   const inside = state.sessions.filter((s) => isUnder(s.folder, folder));
   const items = folder
-    ? [...(inside.length ? [['connect-all', `Conectar todas (${inside.length})`]] : []), ['subfolder', 'Nova subpasta…'], ['session', 'Nova sessão aqui'], ['rename', 'Renomear…'], ['export', 'Exportar pasta…'], ['delete', 'Excluir pasta']]
-    : [['subfolder', 'Nova pasta…'], ['session', 'Nova sessão na raiz'], ['export', 'Exportar sessões…']];
+    ? [...(inside.length ? [['connect-all', tr('folder.menu.connectAll', { count: inside.length })]] : []), ['subfolder', tr('folder.menu.subfolder')], ['session', tr('folder.menu.sessionHere')], ['rename', tr('folder.menu.rename')], ['export', tr('folder.menu.export')], ['delete', tr('folder.menu.delete')]]
+    : [['subfolder', tr('menu.file.newFolder')], ['session', tr('folder.menu.sessionRoot')], ['export', tr('folder.menu.exportAll')]];
   treeMenu.replaceChildren(...items.map(([action, label]) => {
     const b = document.createElement('button');
     b.type = 'button';
@@ -1893,7 +1899,7 @@ function expandFolder(path) {
 async function folderAction(action, folder) {
   if (action === 'connect-all') {
     const inside = state.sessions.filter((s) => isUnder(s.folder, folder));
-    if (inside.length > 10 && !confirm(`Conectar as ${inside.length} sessões de "${folder}"?`)) return;
+    if (inside.length > 10 && !confirm(tr('folder.confirmConnectAll', { count: inside.length, folder }))) return;
     await connectMany(inside.sort((a, b) => collator.compare(a.folder ?? '', b.folder ?? '') || collator.compare(a.name, b.name)));
     return;
   }
@@ -1915,27 +1921,27 @@ async function folderAction(action, folder) {
   }
 
   if (action === 'subfolder') {
-    const name = await askName(folder ? `Nova subpasta em "${folder}"` : 'Nova pasta', 'Nome da pasta');
+    const name = await askName(folder ? tr('folder.newIn', { folder }) : tr('folder.new'), tr('folder.name'));
     if (!name) return;
     const path = joinFolder(folder, name);
     if (folderExists(path)) {
-      message(`A pasta "${path}" já existe.`, 'warn');
+      message(tr('folder.exists', { path }), 'warn');
       return;
     }
     pendingFolders.add(path);
     expandFolder(folder);
     renderTree();
-    message(`Pasta "${path}" criada. Ela é gravada no arquivo quando você salvar uma sessão dentro dela (botão direito → Nova sessão aqui).`);
+    message(tr('folder.created', { path }));
     return;
   }
 
   if (action === 'rename') {
     const oldName = folder.split('/').pop();
-    const name = await askName(`Renomear "${folder}"`, 'Novo nome', oldName);
+    const name = await askName(tr('folder.renameTitle', { folder }), tr('folder.newName'), oldName);
     if (!name || name === oldName) return;
     const target = joinFolder(parentOf(folder), name);
     if (folderExists(target)) {
-      message(`Já existe a pasta "${target}"; escolha outro nome.`, 'error');
+      message(tr('folder.renameExists', { target }), 'error');
       return;
     }
     const move = (f) => (isUnder(f, folder) ? target + f.slice(folder.length) : f);
@@ -1960,19 +1966,19 @@ async function folderAction(action, folder) {
     }
     writeCollapsed();
     renderTree();
-    message(`Pasta renomeada para "${target}" (${affected} sessão(ões) movida(s)).`);
+    message(tr('folder.renamed', { target, count: affected }));
     return;
   }
 
   if (action === 'delete') {
     const count = state.sessions.filter((s) => isUnder(s.folder, folder)).length;
     if (count) {
-      message(`A pasta "${folder}" tem ${count} sessão(ões). Mova ou exclua as sessões antes de excluir a pasta.`, 'error');
+      message(tr('folder.notEmpty', { folder, count }), 'error');
       return;
     }
     for (const p of [...pendingFolders]) if (isUnder(p, folder)) pendingFolders.delete(p);
     renderTree();
-    message(`Pasta "${folder}" excluída.`);
+    message(tr('folder.deleted', { folder }));
   }
 }
 
@@ -1984,7 +1990,7 @@ async function wakeSession(session) {
   clearMessages();
   try {
     const sent = await api.wol({ mac: session.mac });
-    message(`Pacote Wake-on-LAN enviado para ${session.name} (${sent.mac}, ${sent.address}:${sent.port}).`);
+    message(tr('wol.sent', { name: session.name, mac: sent.mac, address: sent.address, port: String(sent.port) }));
   } catch (err) {
     message(cleanError(err), 'error');
   }
@@ -1994,10 +2000,10 @@ async function wakeSession(session) {
 function openMultiMenu(e) {
   const chosen = treeOrder.filter((k) => state.multi.has(k)).map((k) => state.sessions.find((s) => keyOf(s) === k)).filter(Boolean);
   showTreeMenu(e, [
-    ['connect-selected', `Conectar as ${chosen.length} selecionadas`, () => connectMany(chosen)],
-    ['clear-selection', 'Limpar seleção', clearMulti],
+    ['connect-selected', tr('multi.connect', { count: chosen.length }), () => connectMany(chosen)],
+    ['clear-selection', tr('multi.clear'), clearMulti],
     '-',
-    ['delete-selected', `Excluir as ${chosen.length} selecionadas…`, () => deleteSessions(chosen)],
+    ['delete-selected', tr('multi.delete', { count: chosen.length }), () => deleteSessions(chosen)],
   ]);
 }
 
@@ -2008,20 +2014,20 @@ function openSessionMenu(e, session) {
   }
   clearMulti();
   const items = [
-    ['connect', 'Conectar', () => connect(session)],
-    ...(session.type === 'serial' ? [] : [['external', session.type === 'rdp' ? `Janela externa (${RDP_EXTERNAL})` : 'Janela externa', () => connect(session, { external: true, multimon: false })]]),
-    ...(session.type === 'rdp' ? [['multimon', 'Abrir em todos os monitores', () => connect(session, { multimon: true })]] : []),
-    ...(session.mac ? [['wol', 'Ligar (Wake-on-LAN)', () => wakeSession(session)]] : []),
+    ['connect', tr('common.connect'), () => connect(session)],
+    ...(session.type === 'serial' ? [] : [['external', session.type === 'rdp' ? tr('session.menu.externalRdp', { client: rdpExternal() }) : tr('form.external'), () => connect(session, { external: true, multimon: false })]]),
+    ...(session.type === 'rdp' ? [['multimon', tr('tabs.multimon'), () => connect(session, { multimon: true })]] : []),
+    ...(session.mac ? [['wol', tr('menu.session.wol'), () => wakeSession(session)]] : []),
     // Ferramentas de rede não valem para a linha serial.
     ...(session.type === 'serial' ? [] : [
-      ['ping', 'Ping…', () => openDiagDialog('ping', session.host)],
-      ['traceroute', 'Traceroute…', () => openDiagDialog('traceroute', session.host)],
-      ['portscan', 'Scanner de portas', () => openToolTab('portscan', session)],
-      ['snmp', 'Consulta SNMP', () => openToolTab('snmp', session)],
+      ['ping', tr('menu.tools.ping'), () => openDiagDialog('ping', session.host)],
+      ['traceroute', tr('menu.tools.traceroute'), () => openDiagDialog('traceroute', session.host)],
+      ['portscan', tr('menu.tools.portscan'), () => openToolTab('portscan', session)],
+      ['snmp', tr('menu.tools.snmp'), () => openToolTab('snmp', session)],
     ]),
-    ['edit', 'Editar', () => select(keyOf(session))],
+    ['edit', tr('menu.session.edit'), () => select(keyOf(session))],
     '-',
-    ['delete', 'Excluir…', () => deleteSessions([session])],
+    ['delete', tr('menu.session.delete'), () => deleteSessions([session])],
   ];
   showTreeMenu(e, items);
 }
@@ -2071,7 +2077,7 @@ function newSessionFrom({ name, host, type }) {
   form.host.value = host;
   form.type.value = type;
   updateTypeFields();
-  message('Revise os dados e clique em Salvar para criar a sessão.');
+  message(tr('msg.reviewAndSave'));
   form.name.focus();
 }
 
@@ -2102,8 +2108,8 @@ function renderVpnIndicator() {
   const on = vpnStatus && vpnStatus.state !== 'off';
   btn.className = `vpn-indicator vpn-${on ? vpnStatus.state : 'off'}`;
   btn.textContent = on ? `VPN: ${vpnStatus.site}` : 'VPN';
-  btn.title = !on ? 'VPN IPsec: conectar e editar os sites'
-    : vpnStatus.state === 'connected' ? `VPN conectada (${vpnStatus.site})` : 'VPN conectando…';
+  btn.title = !on ? tr('toolbar.vpn.title')
+    : vpnStatus.state === 'connected' ? tr('toolbar.vpn.connected', { site: vpnStatus.site }) : tr('toolbar.vpn.connecting');
 }
 api.onVpnStatus((s) => {
   vpnStatus = s;
@@ -2124,7 +2130,7 @@ function renderAgent(s) {
     t.agentMode = modes.get(t.id) ?? 'off';
     t.button.classList.toggle('agent-shared', t.agentMode !== 'off');
     t.button.classList.toggle('agent-control', t.agentMode === 'approve' || t.agentMode === 'auto');
-    t.button.title = t.agentMode === 'off' ? t.tooltip : `${t.tooltip ? `${t.tooltip} · ` : ''}compartilhada com o agente (${{ read: 'somente leitura', approve: 'aprovar cada envio', auto: 'controle livre' }[t.agentMode]})`;
+    t.button.title = t.agentMode === 'off' ? t.tooltip : `${t.tooltip ? `${t.tooltip} · ` : ''}${tr('agent.sharedTab', { mode: tr(`agent.mode.${t.agentMode}`) })}`;
   }
 }
 api.onAgentEvent((ev) => {
@@ -2139,6 +2145,19 @@ api.vpnInfo().then((info) => {
   // Sugestões do campo VPN do formulário: os sites de VPN.
   $('vpn-sites').replaceChildren(...info.sites.map((s) => Object.assign(document.createElement('option'), { value: s.name })));
 }, () => {});
+
+// Troca de idioma: os textos marcados no HTML já mudaram; refaz os montados aqui.
+onLanguageChange(() => {
+  renderTree();
+  setIdentityPlaceholder();
+  if (!form.hidden) {
+    if (!state.editing) $('form-title').textContent = tr('menu.file.newSession');
+    else $('form-title').textContent = state.sessions.find((x) => keyOf(x) === state.editing)?.name ?? '';
+    updateTypeFields();
+  }
+  renderVpnIndicator();
+  if (lastUpdateStatus) renderUpdate(lastUpdateStatus);
+});
 
 api.onToolResult((id, result) => tabsById.get(id)?.onResult?.(result));
 api.onToolProgress((id, done, total) => tabsById.get(id)?.onProgress?.(done, total));
@@ -2164,10 +2183,10 @@ diagForm.addEventListener('submit', (e) => {
   diagDialog.close();
   openTerminalTab({
     title: `${req.kind} ${req.host}`,
-    tooltip: req.kind === 'ping' && !req.count ? 'Ctrl+C para parar' : '',
+    tooltip: req.kind === 'ping' && !req.count ? tr('diag.ctrlC') : '',
     spec: { type: 'diag', req },
-    endedText: `${req.kind} encerrado`,
-    restartText: 'executar de novo',
+    endedText: tr('diag.ended', { kind: req.kind }),
+    restartText: tr('diag.runAgain'),
   });
 });
 $('diag-cancel').addEventListener('click', () => diagDialog.close());
@@ -2206,7 +2225,7 @@ function withSession(run) {
   if (session) return run(session);
   showEditor();
   clearMessages();
-  message('Selecione uma sessão na árvore primeiro.', 'warn');
+  message(tr('msg.selectSession'), 'warn');
 }
 
 const MENU_COMMANDS = {
@@ -2229,7 +2248,7 @@ const MENU_COMMANDS = {
     if (s.mac) return wakeSession(s);
     showEditor();
     clearMessages();
-    message(`A sessão "${s.name}" não tem endereço MAC; preencha o campo MAC para usar o Wake-on-LAN.`, 'warn');
+    message(tr('wol.noMac', { name: s.name }), 'warn');
   }),
   edit: () => withSession((s) => select(keyOf(s))),
   delete: () => withSession((s) => deleteSessions([s])),

@@ -64,14 +64,33 @@ test('as chaves usadas no menu, no main.ts e no HTML existem no dicionário', ()
     ...[...read('src/desktop/menu.ts').matchAll(/\bt\('([\w.]+)'/g)].map((m) => m[1]),
     ...[...read('src/desktop/main.ts').matchAll(/\bt\('([\w.]+)'/g)].map((m) => m[1]),
     ...[...read('desktop/index.html').matchAll(/data-i18n(?:-[a-z-]+)?="([\w.]+)"/g)].map((m) => m[1]),
+    ...[...read('desktop/app.js').matchAll(/\btr\('([\w.]+)'/g)].map((m) => m[1]),
+    ...[...read('desktop/app.js').matchAll(/`(agent\.mode|menu\.tools\.local)\.\$\{/g)].flatMap((m) => Object.keys(MESSAGES[DEFAULT_LANG]).filter((k) => k.startsWith(`${m[1]}.`))),
   ];
-  assert.ok(used.length > 50);
+  assert.ok(used.length > 200);
   for (const key of used) assert.ok(keys.has(key), `chave inexistente: ${key}`);
 });
 
-test('o menu não tem texto fixo em português fora do dicionário', () => {
-  // Só os literais de string (os comentários continuam em português).
-  const literals = read('src/desktop/menu.ts').match(/'[^'\n]*'/g) ?? [];
-  const portuguese = literals.filter((l) => /[À-ÿ]/.test(l));
-  assert.deepEqual(portuguese, []);
+// Letras acentuadas (sem × e ÷, que caem na mesma faixa).
+const ACCENT = /[À-ÖØ-öø-ÿ]/;
+
+test('o menu e a interface (app.js, index.html) não têm texto fixo em português', () => {
+  // Só os literais de string do código (os comentários continuam em português).
+  for (const file of ['src/desktop/menu.ts', 'desktop/app.js']) {
+    const code = read(file).split('\n').filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l)).join('\n').replace(/\/\/.*$/gm, '');
+    const literals = code.match(/'[^'\n]*'|`[^`\n]*`/g) ?? [];
+    assert.deepEqual(literals.filter((l) => ACCENT.test(l)), [], file);
+  }
+  // No HTML, todo texto com acento está num elemento com data-i18n (o texto é o padrão em português).
+  // Os <script> do index.html são todos externos (sem texto dentro). O que fica dentro de um elemento com
+  // data-i18n-html vem inteiro do dicionário: esses trechos são pulados, sem reescrever o HTML.
+  const html = read('desktop/index.html');
+  const fromDictionary = [...html.matchAll(/<(\w+)[^>]*data-i18n-html[^>]*>[\s\S]*?<\/\1>/g)].map((m) => [m.index, m.index + m[0].length]);
+  const inDictionary = (at: number) => fromDictionary.some(([start, end]) => at >= start && at < end);
+  const loose = [...html.matchAll(/<([a-z0-9]+)([^>]*)>([^<]*[À-ÿ][^<]*)</g)]
+    .filter((m) => !/data-i18n/.test(m[2]) && !inDictionary(m.index))
+    .map((m) => m[3].trim());
+  assert.deepEqual(loose, []);
+  const attrs = [...html.matchAll(/<[^>]*\s(placeholder|title|aria-label)="([^"]*[À-ÿ][^"]*)"[^>]*>/g)].filter((m) => !new RegExp(`data-i18n-${m[1]}=`).test(m[0])).map((m) => m[2]);
+  assert.deepEqual(attrs, []);
 });

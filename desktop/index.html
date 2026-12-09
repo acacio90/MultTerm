@@ -36,38 +36,38 @@
       </div>
     </div>
     <span class="spacer"></span>
-    <button id="btn-vpn" class="vpn-indicator vpn-off" type="button" title="VPN IPsec: conectar e editar os sites">VPN</button>
-    <button id="btn-agent" type="button" title="Agente MCP: deixar um agente de IA ler e operar os terminais compartilhados">Agente <span id="agent-badge" class="badge-dot agent-dot" hidden title="Agente ligado"></span></button>
-    <button id="btn-help" type="button" title="Ajuda (F1)">Ajuda <span id="update-badge" class="badge-dot" hidden title="Atualização disponível"></span></button>
+    <button id="btn-vpn" class="vpn-indicator vpn-off" type="button" title="VPN IPsec: conectar e editar os sites" data-i18n-title="toolbar.vpn.title">VPN</button>
+    <button id="btn-agent" type="button" title="Agente MCP: deixar um agente de IA ler e operar os terminais compartilhados" data-i18n-title="toolbar.agent.title"><span data-i18n="toolbar.agent">Agente</span> <span id="agent-badge" class="badge-dot agent-dot" hidden title="Agente ligado" data-i18n-title="toolbar.agent.on"></span></button>
+    <button id="btn-help" type="button" title="Ajuda (F1)" data-i18n-title="toolbar.help.title"><span data-i18n="toolbar.help">Ajuda</span> <span id="update-badge" class="badge-dot" hidden title="Atualização disponível" data-i18n-title="toolbar.help.update"></span></button>
   </header>
 
   <main class="layout">
     <aside class="sidebar">
-      <input id="search" type="search" placeholder="Buscar sessão, host ou pasta" autocomplete="off">
-      <ul id="tree" class="tree" role="tree" aria-label="Sessões"></ul>
+      <input id="search" type="search" placeholder="Buscar sessão, host ou pasta" autocomplete="off" data-i18n-placeholder="sidebar.search">
+      <ul id="tree" class="tree" role="tree" aria-label="Sessões" data-i18n-aria-label="sidebar.tree"></ul>
     </aside>
 
     <section class="workspace">
       <div class="tabbar">
         <nav id="tabs" class="tabs" role="tablist">
-          <button id="tab-editor" class="tab active" type="button" role="tab">Sessão</button>
+          <button id="tab-editor" class="tab active" type="button" role="tab" data-i18n="tabs.editor">Sessão</button>
         </nav>
-        <div id="layout-picker" class="layout-picker" role="group" aria-label="Layout da área de abas">
-          <button type="button" data-layout="single" title="Uma aba" aria-pressed="true"><svg viewBox="0 0 18 14" width="18" height="14" aria-hidden="true"><rect x="0.5" y="0.5" width="17" height="13" rx="1.5" fill="none" stroke="currentColor"/></svg></button>
-          <button type="button" data-layout="cols" title="Duas abas lado a lado" aria-pressed="false"><svg viewBox="0 0 18 14" width="18" height="14" aria-hidden="true"><rect x="0.5" y="0.5" width="17" height="13" rx="1.5" fill="none" stroke="currentColor"/><line x1="9" y1="1" x2="9" y2="13" stroke="currentColor"/></svg></button>
-          <button type="button" data-layout="rows" title="Duas abas empilhadas" aria-pressed="false"><svg viewBox="0 0 18 14" width="18" height="14" aria-hidden="true"><rect x="0.5" y="0.5" width="17" height="13" rx="1.5" fill="none" stroke="currentColor"/><line x1="1" y1="7" x2="17" y2="7" stroke="currentColor"/></svg></button>
+        <div id="layout-picker" class="layout-picker" role="group" aria-label="Layout da área de abas" data-i18n-aria-label="tabs.layout">
+          <button type="button" data-layout="single" title="Uma aba" data-i18n-title="tabs.layout.single" aria-pressed="true"><svg viewBox="0 0 18 14" width="18" height="14" aria-hidden="true"><rect x="0.5" y="0.5" width="17" height="13" rx="1.5" fill="none" stroke="currentColor"/></svg></button>
+          <button type="button" data-layout="cols" title="Duas abas lado a lado" data-i18n-title="tabs.layout.cols" aria-pressed="false"><svg viewBox="0 0 18 14" width="18" height="14" aria-hidden="true"><rect x="0.5" y="0.5" width="17" height="13" rx="1.5" fill="none" stroke="currentColor"/><line x1="9" y1="1" x2="9" y2="13" stroke="currentColor"/></svg></button>
+          <button type="button" data-layout="rows" title="Duas abas empilhadas" data-i18n-title="tabs.layout.rows" aria-pressed="false"><svg viewBox="0 0 18 14" width="18" height="14" aria-hidden="true"><rect x="0.5" y="0.5" width="17" height="13" rx="1.5" fill="none" stroke="currentColor"/><line x1="1" y1="7" x2="17" y2="7" stroke="currentColor"/></svg></button>
         </div>
       </div>
 
       <div id="panel-editor" class="panel detail">
-        <p id="empty" class="empty">Selecione uma sessão na árvore ou crie uma nova.<br>Duplo clique conecta numa aba.</p>
+        <p id="empty" class="empty"><span data-i18n="editor.empty">Selecione uma sessão na árvore ou crie uma nova.</span><br><span data-i18n="editor.emptyHint">Duplo clique conecta numa aba.</span></p>
 
         <form id="form" hidden>
-          <h2 id="form-title">Sessão</h2>
+          <h2 id="form-title" data-i18n="tabs.editor">Sessão</h2>
           <div class="grid">
-            <label>Nome <input name="name" required></label>
-            <label>Pasta <input name="folder" list="folders" placeholder="Servidores/Infraestrutura"></label>
-            <label>Tipo
+            <label><span data-i18n="form.name">Nome</span> <input name="name" required></label>
+            <label><span data-i18n="form.folder">Pasta</span> <input name="folder" list="folders" placeholder="Servidores/Infraestrutura" data-i18n-placeholder="form.folder.placeholder"></label>
+            <label><span data-i18n="form.type">Tipo</span>
               <select name="type">
                 <option value="ssh">SSH</option>
                 <option value="rdp">RDP</option>
@@ -75,51 +75,51 @@
               </select>
             </label>
             <label><span id="host-label">Host</span> <input name="host" required autocomplete="off" spellcheck="false"></label>
-            <label class="net-only">Porta <input name="port" type="number" min="1" max="65535"></label>
-            <label class="net-only">Usuário <input name="user"></label>
-            <label class="serial-only">Velocidade (baud) <input name="baudRate" type="number" min="50" max="4000000" list="baud-rates" placeholder="9600"></label>
-            <label class="serial-only">Bits de dados
+            <label class="net-only"><span data-i18n="form.port">Porta</span> <input name="port" type="number" min="1" max="65535"></label>
+            <label class="net-only"><span data-i18n="form.user">Usuário</span> <input name="user"></label>
+            <label class="serial-only"><span data-i18n="form.baudRate">Velocidade (baud)</span> <input name="baudRate" type="number" min="50" max="4000000" list="baud-rates" placeholder="9600"></label>
+            <label class="serial-only"><span data-i18n="form.dataBits">Bits de dados</span>
               <select name="dataBits"><option>8</option><option>7</option><option>6</option><option>5</option></select>
             </label>
-            <label class="serial-only">Paridade
+            <label class="serial-only"><span data-i18n="form.parity">Paridade</span>
               <select name="parity">
-                <option value="none">Nenhuma</option>
-                <option value="odd">Ímpar</option>
-                <option value="even">Par</option>
+                <option value="none" data-i18n="form.parity.none">Nenhuma</option>
+                <option value="odd" data-i18n="form.parity.odd">Ímpar</option>
+                <option value="even" data-i18n="form.parity.even">Par</option>
                 <option value="mark">Mark</option>
                 <option value="space">Space</option>
               </select>
             </label>
-            <label class="serial-only">Bits de parada
+            <label class="serial-only"><span data-i18n="form.stopBits">Bits de parada</span>
               <select name="stopBits"><option>1</option><option>1.5</option><option>2</option></select>
             </label>
-            <label class="serial-only">Controle de fluxo
+            <label class="serial-only"><span data-i18n="form.flowControl">Controle de fluxo</span>
               <select name="flowControl">
-                <option value="none">Nenhum</option>
+                <option value="none" data-i18n="form.flowControl.none">Nenhum</option>
                 <option value="xonxoff">XON/XOFF</option>
                 <option value="rtscts">RTS/CTS</option>
               </select>
             </label>
             <p id="serial-ports" class="serial-only wide hint"></p>
-            <label class="ssh-only wide">Chave privada
-              <span class="dir-pick"><input name="identityFile" placeholder="~/.ssh/id_ed25519 (vazio = agente SSH)"><button type="button" id="pick-key">Procurar…</button></span>
+            <label class="ssh-only wide"><span data-i18n="form.identityFile">Chave privada</span>
+              <span class="dir-pick"><input name="identityFile" placeholder="~/.ssh/id_ed25519 (vazio = agente SSH)"><button type="button" id="pick-key" data-i18n="common.browse">Procurar…</button></span>
             </label>
-            <label class="ssh-only check wide"><input type="checkbox" name="legacySsh"> Aceitar algoritmos antigos (SHA-1, ssh-rsa, CBC) — só para switches e servidores antigos</label>
-            <label class="rdp-only check wide"><input type="checkbox" name="multimon"> Abrir sempre em todos os monitores (tela cheia, no cliente do Windows)</label>
-            <label class="rdp-only check wide"><input type="checkbox" name="legacyTls"> Aceitar TLS antigo (1.0) — só para servidores Windows antigos que não falam TLS 1.2</label>
-            <label class="net-only">MAC (Wake-on-LAN) <input name="mac" placeholder="opcional, ex.: aa:bb:cc:dd:ee:ff" autocomplete="off"></label>
-            <label class="net-only">VPN <input name="vpn" list="vpn-sites" placeholder="opcional: site da VPN" autocomplete="off"></label>
-            <label class="wide">Tags <input name="tags" placeholder="separadas por vírgula"></label>
+            <label class="ssh-only check wide"><input type="checkbox" name="legacySsh"> <span data-i18n="form.legacySsh">Aceitar algoritmos antigos (SHA-1, ssh-rsa, CBC) — só para switches e servidores antigos</span></label>
+            <label class="rdp-only check wide"><input type="checkbox" name="multimon"> <span data-i18n="form.multimon">Abrir sempre em todos os monitores (tela cheia, no cliente do Windows)</span></label>
+            <label class="rdp-only check wide"><input type="checkbox" name="legacyTls"> <span data-i18n="form.legacyTls">Aceitar TLS antigo (1.0) — só para servidores Windows antigos que não falam TLS 1.2</span></label>
+            <label class="net-only"><span data-i18n="form.mac">MAC (Wake-on-LAN)</span> <input name="mac" placeholder="opcional, ex.: aa:bb:cc:dd:ee:ff" autocomplete="off" data-i18n-placeholder="form.mac.placeholder"></label>
+            <label class="net-only"><span data-i18n="form.vpn">VPN</span> <input name="vpn" list="vpn-sites" placeholder="opcional: site da VPN" autocomplete="off" data-i18n-placeholder="form.vpn.placeholder"></label>
+            <label class="wide"><span data-i18n="form.tags">Tags</span> <input name="tags" placeholder="separadas por vírgula" data-i18n-placeholder="form.tags.placeholder"></label>
           </div>
           <datalist id="folders"></datalist>
           <datalist id="vpn-sites"></datalist>
           <datalist id="serial-lines"></datalist>
           <datalist id="baud-rates"><option value="1200"><option value="2400"><option value="4800"><option value="9600"><option value="19200"><option value="38400"><option value="57600"><option value="115200"><option value="230400"><option value="460800"><option value="921600"></datalist>
           <div class="actions">
-            <button type="submit" class="primary">Salvar</button>
-            <button id="btn-connect" type="button">Conectar</button>
-            <button id="btn-external" type="button" class="ssh-only" title="Abrir no Windows Terminal">Janela externa</button>
-            <button id="btn-delete" type="button" class="danger">Excluir</button>
+            <button type="submit" class="primary" data-i18n="common.save">Salvar</button>
+            <button id="btn-connect" type="button" data-i18n="common.connect">Conectar</button>
+            <button id="btn-external" type="button" class="ssh-only" title="Abrir no Windows Terminal" data-i18n-title="form.external.title" data-i18n="form.external">Janela externa</button>
+            <button id="btn-delete" type="button" class="danger" data-i18n="common.delete">Excluir</button>
           </div>
         </form>
 
@@ -134,79 +134,79 @@
 
   <dialog id="name-dialog" aria-labelledby="name-title">
     <form id="name-form" method="dialog" class="small-dialog">
-      <h2 id="name-title">Nova pasta</h2>
-      <label><span id="name-label">Nome</span> <input name="folderName" required autocomplete="off"></label>
+      <h2 id="name-title" data-i18n="folder.new">Nova pasta</h2>
+      <label><span id="name-label" data-i18n="form.name">Nome</span> <input name="folderName" required autocomplete="off"></label>
       <p id="name-error" class="form-error" aria-live="polite"></p>
       <div class="actions">
-        <button type="submit" class="primary">OK</button>
-        <button type="button" id="name-cancel">Cancelar</button>
+        <button type="submit" class="primary" data-i18n="common.ok">OK</button>
+        <button type="button" id="name-cancel" data-i18n="common.cancel">Cancelar</button>
       </div>
     </form>
   </dialog>
 
   <dialog id="key-dialog" aria-labelledby="key-title">
     <form id="key-form" method="dialog" class="small-dialog">
-      <h2 id="key-title">Chave SSH padrão</h2>
-      <label>Chave privada
-        <span class="dir-pick"><input name="defaultKey" autocomplete="off" spellcheck="false" placeholder="vazio = agente SSH"><button type="button" id="key-pick">Procurar…</button></span>
+      <h2 id="key-title" data-i18n="key.title">Chave SSH padrão</h2>
+      <label><span data-i18n="form.identityFile">Chave privada</span>
+        <span class="dir-pick"><input name="defaultKey" autocomplete="off" spellcheck="false" placeholder="vazio = agente SSH" data-i18n-placeholder="key.placeholder"><button type="button" id="key-pick" data-i18n="common.browse">Procurar…</button></span>
       </label>
-      <p class="muted">Vale para todas as sessões SSH sem chave própria. Fica gravada no arquivo de sessões.</p>
+      <p class="muted" data-i18n="key.hint">Vale para todas as sessões SSH sem chave própria. Fica gravada no arquivo de sessões.</p>
       <div class="actions">
-        <button type="submit" class="primary">Salvar</button>
-        <button type="button" id="key-cancel">Cancelar</button>
+        <button type="submit" class="primary" data-i18n="common.save">Salvar</button>
+        <button type="button" id="key-cancel" data-i18n="common.cancel">Cancelar</button>
       </div>
     </form>
   </dialog>
 
   <dialog id="zabbix-dialog" aria-labelledby="zabbix-title">
     <form id="zabbix-form" method="dialog" class="small-dialog">
-      <h2 id="zabbix-title">Hosts do Zabbix</h2>
-      <label>Endereço <input name="url" required autocomplete="off" spellcheck="false" placeholder="https://zabbix.exemplo.com"></label>
-      <label>Autenticação
+      <h2 id="zabbix-title" data-i18n="zabbix.title">Hosts do Zabbix</h2>
+      <label><span data-i18n="zabbix.url">Endereço</span> <input name="url" required autocomplete="off" spellcheck="false" placeholder="https://zabbix.exemplo.com" data-i18n-placeholder="zabbix.url.placeholder"></label>
+      <label><span data-i18n="zabbix.auth">Autenticação</span>
         <select name="authType">
           <option value="token">API token</option>
-          <option value="password">Usuário e senha</option>
+          <option value="password" data-i18n="zabbix.auth.password">Usuário e senha</option>
         </select>
       </label>
       <label class="zabbix-token">API token <input name="token" type="password" autocomplete="off"></label>
-      <label class="zabbix-password">Usuário <input name="user" autocomplete="off" spellcheck="false"></label>
-      <label class="zabbix-password">Senha <input name="password" type="password" autocomplete="off"></label>
-      <label class="check"><input type="checkbox" name="insecure"> Aceitar certificado autoassinado</label>
-      <div class="actions"><button type="button" id="zabbix-connect">Conectar e listar grupos</button></div>
+      <label class="zabbix-password"><span data-i18n="form.user">Usuário</span> <input name="user" autocomplete="off" spellcheck="false"></label>
+      <label class="zabbix-password"><span data-i18n="common.password">Senha</span> <input name="password" type="password" autocomplete="off"></label>
+      <label class="check"><input type="checkbox" name="insecure"> <span data-i18n="zabbix.insecure">Aceitar certificado autoassinado</span></label>
+      <div class="actions"><button type="button" id="zabbix-connect" data-i18n="zabbix.connect">Conectar e listar grupos</button></div>
       <div id="zabbix-groups-box" class="zabbix-groups-box" hidden>
         <p id="zabbix-version" class="muted"></p>
-        <input id="zabbix-filter" type="search" placeholder="Filtrar grupos" autocomplete="off">
-        <div id="zabbix-groups" class="zabbix-groups" role="group" aria-label="Grupos do Zabbix"></div>
-        <label>Pasta de destino <input name="rootFolder" autocomplete="off" placeholder="vazio = raiz"></label>
+        <input id="zabbix-filter" type="search" placeholder="Filtrar grupos" autocomplete="off" data-i18n-placeholder="zabbix.filter">
+        <div id="zabbix-groups" class="zabbix-groups" role="group" aria-label="Grupos do Zabbix" data-i18n-aria-label="zabbix.groups"></div>
+        <label><span data-i18n="zabbix.rootFolder">Pasta de destino</span> <input name="rootFolder" autocomplete="off" placeholder="vazio = raiz" data-i18n-placeholder="zabbix.rootFolder.placeholder"></label>
       </div>
       <p id="zabbix-error" class="form-error" aria-live="polite"></p>
       <div class="actions">
-        <button type="submit" id="zabbix-import" class="primary" disabled>Sincronizar…</button>
-        <button type="button" id="zabbix-cancel">Cancelar</button>
+        <button type="submit" id="zabbix-import" class="primary" disabled data-i18n="zabbix.sync">Sincronizar…</button>
+        <button type="button" id="zabbix-cancel" data-i18n="common.cancel">Cancelar</button>
       </div>
     </form>
   </dialog>
 
   <dialog id="confirm-dialog" aria-labelledby="confirm-title">
     <form id="confirm-form" method="dialog" class="small-dialog">
-      <h2 id="confirm-title">Confirmar</h2>
+      <h2 id="confirm-title" data-i18n="confirm.title">Confirmar</h2>
       <div id="confirm-body"></div>
       <div class="actions">
         <button type="submit" id="confirm-ok" class="danger-solid">Excluir</button>
-        <button type="button" id="confirm-cancel">Cancelar</button>
+        <button type="button" id="confirm-cancel" data-i18n="common.cancel">Cancelar</button>
       </div>
     </form>
   </dialog>
 
   <dialog id="rdp-auth-dialog" aria-labelledby="rdp-auth-title">
     <form id="rdp-auth-form" method="dialog" class="small-dialog">
-      <h2 id="rdp-auth-title">Conectar</h2>
-      <label>Usuário <input name="rdpUser" autocomplete="off" spellcheck="false" placeholder="DOMINIO\usuario"></label>
-      <label>Senha <input name="rdpPassword" type="password" autocomplete="off"></label>
-      <p class="muted">A senha não é gravada; vale enquanto a aba estiver aberta.</p>
+      <h2 id="rdp-auth-title" data-i18n="common.connect">Conectar</h2>
+      <label><span data-i18n="form.user">Usuário</span> <input name="rdpUser" autocomplete="off" spellcheck="false" placeholder="DOMINIO\usuario" data-i18n-placeholder="rdp.user.placeholder"></label>
+      <label><span data-i18n="common.password">Senha</span> <input name="rdpPassword" type="password" autocomplete="off"></label>
+      <p class="muted" data-i18n="rdp.passwordHint">A senha não é gravada; vale enquanto a aba estiver aberta.</p>
       <div class="actions">
-        <button type="submit" class="primary">Conectar</button>
-        <button type="button" id="rdp-auth-cancel">Cancelar</button>
+        <button type="submit" class="primary" data-i18n="common.connect">Conectar</button>
+        <button type="button" id="rdp-auth-cancel" data-i18n="common.cancel">Cancelar</button>
       </div>
     </form>
   </dialog>
@@ -214,11 +214,11 @@
   <dialog id="diag-dialog" aria-labelledby="diag-title">
     <form id="diag-form" method="dialog" class="small-dialog">
       <h2 id="diag-title">Ping</h2>
-      <label>Host ou IP <input name="host" required autocomplete="off"></label>
-      <label id="diag-count-label">Pacotes <input name="count" type="number" min="1" max="10000" placeholder="vazio = contínuo (Ctrl+C para parar)"></label>
+      <label><span data-i18n="diag.host">Host ou IP</span> <input name="host" required autocomplete="off"></label>
+      <label id="diag-count-label"><span data-i18n="diag.count">Pacotes</span> <input name="count" type="number" min="1" max="10000" placeholder="vazio = contínuo (Ctrl+C para parar)" data-i18n-placeholder="diag.count.placeholder"></label>
       <div class="actions">
-        <button type="submit" class="primary" value="run">Executar</button>
-        <button type="button" id="diag-cancel">Cancelar</button>
+        <button type="submit" class="primary" value="run" data-i18n="common.run">Executar</button>
+        <button type="button" id="diag-cancel" data-i18n="common.cancel">Cancelar</button>
       </div>
     </form>
   </dialog>
@@ -226,52 +226,52 @@
   <dialog id="help" aria-labelledby="help-title">
     <header class="help-head">
       <h2 id="help-title">MultTerm</h2>
-      <button id="help-close" type="button" title="Fechar (Esc)">×</button>
+      <button id="help-close" type="button" title="Fechar (Esc)" data-i18n-title="help.close">×</button>
     </header>
     <div class="help-body">
       <section>
-        <h3>Atualizações</h3>
-        <p>Versão instalada: <strong id="help-version"></strong></p>
+        <h3 data-i18n="help.updates">Atualizações</h3>
+        <p><span data-i18n="help.installed">Versão instalada:</span> <strong id="help-version"></strong></p>
         <p id="update-text" class="update-text"></p>
         <progress id="update-progress" max="100" value="0" hidden></progress>
         <div class="actions">
-          <button id="btn-check" type="button">Buscar atualizações</button>
-          <button id="btn-download" type="button" class="primary" hidden>Baixar atualização</button>
-          <button id="btn-install" type="button" class="primary" hidden>Reiniciar e instalar</button>
-          <button id="btn-releases" type="button">Ver versões no GitHub</button>
+          <button id="btn-check" type="button" data-i18n="help.check">Buscar atualizações</button>
+          <button id="btn-download" type="button" class="primary" hidden data-i18n="help.download">Baixar atualização</button>
+          <button id="btn-install" type="button" class="primary" hidden data-i18n="help.install">Reiniciar e instalar</button>
+          <button id="btn-releases" type="button" data-i18n="help.releases">Ver versões no GitHub</button>
         </div>
       </section>
 
       <section>
-        <h3>Uso</h3>
+        <h3 data-i18n="help.usage">Uso</h3>
         <ul>
-          <li><strong>Duplo clique</strong> numa sessão abre uma aba: terminal (SSH ou porta serial) ou área de trabalho remota (RDP).</li>
-          <li><strong>Ctrl/Shift+clique</strong> seleciona várias sessões; botão direito → <strong>Conectar as selecionadas</strong> (ou <strong>Conectar todas</strong> numa pasta).</li>
-          <li>Botão direito numa aba de terminal: <strong>Abrir em janela separada</strong>.</li>
-          <li>Selecionar texto copia; <strong>botão direito</strong> cola (ou Ctrl+Shift+C / Ctrl+Shift+V).</li>
-          <li><strong>Botão do meio</strong> fecha a aba; sessão encerrada: <strong>R</strong> reconecta.</li>
-          <li><strong>Janela externa</strong> abre a sessão no Windows Terminal.</li>
-          <li><strong>F1</strong> abre esta ajuda.</li>
+          <li data-i18n-html="help.usage.1"><strong>Duplo clique</strong> numa sessão abre uma aba: terminal (SSH ou porta serial) ou área de trabalho remota (RDP).</li>
+          <li data-i18n-html="help.usage.2"><strong>Ctrl/Shift+clique</strong> seleciona várias sessões; botão direito → <strong>Conectar as selecionadas</strong> (ou <strong>Conectar todas</strong> numa pasta).</li>
+          <li data-i18n-html="help.usage.3">Botão direito numa aba de terminal: <strong>Abrir em janela separada</strong>.</li>
+          <li data-i18n-html="help.usage.4">Selecionar texto copia; <strong>botão direito</strong> cola (ou Ctrl+Shift+C / Ctrl+Shift+V).</li>
+          <li data-i18n-html="help.usage.5"><strong>Botão do meio</strong> fecha a aba; sessão encerrada: <strong>R</strong> reconecta.</li>
+          <li data-i18n-html="help.usage.6"><strong>Janela externa</strong> abre a sessão no Windows Terminal.</li>
+          <li data-i18n-html="help.usage.7"><strong>F1</strong> abre esta ajuda.</li>
         </ul>
       </section>
 
       <section>
-        <h3>Login sem senha</h3>
-        <p>Agente SSH: <strong id="help-agent"></strong></p>
-        <p class="muted">Com a chave no agente (KeePassXC no modo OpenSSH ou <code>ssh-add</code>), as conexões não pedem senha.
+        <h3 data-i18n="help.passwordless">Login sem senha</h3>
+        <p><span data-i18n="help.sshAgent">Agente SSH:</span> <strong id="help-agent"></strong></p>
+        <p class="muted" data-i18n-html="help.agentHint">Com a chave no agente (KeePassXC no modo OpenSSH ou <code>ssh-add</code>), as conexões não pedem senha.
           Com o agente vazio, o ssh pede a senha da chave na aba.</p>
       </section>
 
       <section>
-        <h3>Arquivos e sistema</h3>
+        <h3 data-i18n="help.files">Arquivos e sistema</h3>
         <dl class="info">
-          <dt>Sessões</dt><dd><code id="help-sessions"></code> <button id="btn-show-sessions" type="button" class="link">mostrar na pasta</button></dd>
+          <dt data-i18n="sidebar.tree">Sessões</dt><dd><code id="help-sessions"></code> <button id="btn-show-sessions" type="button" class="link" data-i18n="help.showInFolder">mostrar na pasta</button></dd>
           <dt>SSH</dt><dd><code id="help-ssh"></code></dd>
-          <dt>Plataforma</dt><dd id="help-platform"></dd>
-          <dt>Componentes</dt><dd id="help-runtime"></dd>
+          <dt data-i18n="help.platform">Plataforma</dt><dd id="help-platform"></dd>
+          <dt data-i18n="help.components">Componentes</dt><dd id="help-runtime"></dd>
         </dl>
-        <p><button id="btn-repo" type="button" class="link">Projeto no GitHub</button> ·
-          <button id="btn-issues" type="button" class="link">Relatar um problema</button></p>
+        <p><button id="btn-repo" type="button" class="link" data-i18n="help.repo">Projeto no GitHub</button> ·
+          <button id="btn-issues" type="button" class="link" data-i18n="help.issues">Relatar um problema</button></p>
       </section>
     </div>
   </dialog>
