@@ -13,7 +13,7 @@ export type MenuCommand =
   | 'connect' | 'external' | 'wol' | 'edit' | 'delete'
   | 'local-powershell' | 'local-cmd' | 'local-wsl' | 'local-shell'
   | 'ping' | 'traceroute' | 'dns' | 'snmp' | 'portscan' | 'netscan' | 'localports' | 'capture'
-  | 'wol-tool' | 'servers' | 'vpn' | 'agent'
+  | 'wol-tool' | 'passwords' | 'servers' | 'vpn' | 'agent'
   | 'toggle-sidebar' | 'help' | 'check-updates';
 
 export interface MenuActions {
@@ -94,6 +94,8 @@ export function buildAppMenu({ send, openProject, about }: MenuActions): Menu {
         cmd('localports', 'Portas abertas locais'),
         cmd('capture', 'Captura de pacotes'),
         cmd('wol-tool', 'Wake-on-LAN'),
+        sep,
+        cmd('passwords', 'Gerador de senhas'),
         sep,
         cmd('servers', 'Servidores (TFTP, HTTP…)'),
         cmd('vpn', 'VPN'),

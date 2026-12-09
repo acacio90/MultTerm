@@ -13,6 +13,7 @@ import { listConnections } from '../network/local-ports.ts';
 import { parsePorts, scanPorts } from '../network/ports.ts';
 import { runSnmp, validateSnmpRequest, type SnmpRequest } from '../network/snmp.ts';
 import { sendWol, validateWol } from '../network/wol.ts';
+import { generatePasswords } from '../password/generator.ts';
 import { isSafeHost } from '../sessions/model.ts';
 import { openTerminal } from './terminals.ts';
 import { which } from '../which.ts';
@@ -222,6 +223,9 @@ export function registerToolsIpc(): void {
     dnsQuery(String(name ?? ''), String(type ?? 'A'), typeof server === 'string' ? server : undefined));
 
   ipcMain.handle('tools:local-ports', () => listConnections());
+
+  // As senhas só passam pela resposta: não vão para disco nem para log.
+  ipcMain.handle('tools:passwords', (_e, opts: unknown) => generatePasswords(opts));
 
   ipcMain.handle('tools:save-csv', async (_e, name: unknown, csv: unknown) => {
     if (typeof csv !== 'string') return null;

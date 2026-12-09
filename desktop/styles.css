@@ -443,3 +443,14 @@ dialog#zabbix-dialog::backdrop { background: rgb(0 0 0 / 45%); }
 .zabbix-groups label { flex-direction: row; align-items: center; gap: 6px; color: var(--text); padding: 2px 0; }
 .zabbix-groups label input { width: auto; }
 .zabbix-groups label .count { color: var(--muted); font-size: 12px; }
+.password-checks { display: flex; flex-wrap: wrap; gap: 6px 16px; flex-basis: 100%; }
+.password-list { margin: 12px 0 0; padding-left: 28px; }
+.password-list li { margin: 4px 0; }
+.password-list li > * { vertical-align: middle; }
+.password-list code.password { font-family: ui-monospace, Consolas, "DejaVu Sans Mono", monospace; font-size: 15px; padding: 3px 8px; margin-right: 8px; border: 1px solid var(--border); border-radius: 4px; background: var(--panel); user-select: all; word-break: break-all; }
+.password-strength { margin: 12px 0 0; font-weight: 600; }
+.password-strength:empty { display: none; }
+.password-strength.strength-fraca { color: var(--danger); }
+.password-strength.strength-razoavel { color: #c58a00; }
+.password-strength.strength-forte, .password-strength.strength-muito-forte { color: #22a35a; }
+.password-form input[name=symbolSet] { width: 280px; font-family: ui-monospace, Consolas, "DejaVu Sans Mono", monospace; }

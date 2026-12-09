@@ -6,6 +6,15 @@ Todas as mudanças relevantes do MultTerm. O formato segue o
 
 ## [Não lançado]
 
+### Adicionado
+
+- **Gerador de senhas** em **Ferramentas**: escolha o comprimento, a quantidade e os tipos de
+  caractere (maiúsculas, minúsculas, números, símbolos editáveis), tire os caracteres ambíguos ou
+  outros à sua escolha e use a opção **Segura para CLI de equipamento**, que deixa de fora `?`,
+  aspas, `\` e espaço. Mostra a força de cada senha e tem botões para copiar uma ou todas. As
+  senhas são sorteadas pelo gerador criptográfico do sistema e nunca são gravadas; só as opções
+  ficam lembradas. (#138)
+
 ## [1.1.0] - 2026-11-25
 
 ### Adicionado
