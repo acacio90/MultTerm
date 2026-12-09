@@ -82,10 +82,14 @@ test('o menu e a interface (app.js, index.html) não têm texto fixo em portugu�
     assert.deepEqual(literals.filter((l) => ACCENT.test(l)), [], file);
   }
   // No HTML, todo texto com acento está num elemento com data-i18n (o texto é o padrão em português).
-  const html = read('desktop/index.html')
-    .replace(/<script[\s\S]*?<\/script>/g, '')
-    .replace(/<(\w+)[^>]*data-i18n-html[^>]*>[\s\S]*?<\/\1>/g, ''); // texto com marcação vem inteiro do dicionário
-  const loose = [...html.matchAll(/<([a-z0-9]+)([^>]*)>([^<]*[À-ÿ][^<]*)</g)].filter((m) => !/data-i18n/.test(m[2])).map((m) => m[3].trim());
+  // Os <script> do index.html são todos externos (sem texto dentro). O que fica dentro de um elemento com
+  // data-i18n-html vem inteiro do dicionário: esses trechos são pulados, sem reescrever o HTML.
+  const html = read('desktop/index.html');
+  const fromDictionary = [...html.matchAll(/<(\w+)[^>]*data-i18n-html[^>]*>[\s\S]*?<\/\1>/g)].map((m) => [m.index, m.index + m[0].length]);
+  const inDictionary = (at: number) => fromDictionary.some(([start, end]) => at >= start && at < end);
+  const loose = [...html.matchAll(/<([a-z0-9]+)([^>]*)>([^<]*[À-ÿ][^<]*)</g)]
+    .filter((m) => !/data-i18n/.test(m[2]) && !inDictionary(m.index))
+    .map((m) => m[3].trim());
   assert.deepEqual(loose, []);
   const attrs = [...html.matchAll(/<[^>]*\s(placeholder|title|aria-label)="([^"]*[À-ÿ][^"]*)"[^>]*>/g)].filter((m) => !new RegExp(`data-i18n-${m[1]}=`).test(m[0])).map((m) => m[2]);
   assert.deepEqual(attrs, []);
