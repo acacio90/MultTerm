@@ -36,6 +36,8 @@ As sessões ficam num arquivo YAML legível e versionável, **sem limite de quan
   levar tudo a outra máquina
 - **Ferramentas de rede**: ping, traceroute, consulta DNS, consulta SNMP (v1/v2c/v3), scanner de
   portas, scanner de rede, portas abertas locais, Wake-on-LAN e captura de pacotes
+- **Gerador de senhas** com comprimento, tipos de caractere e exclusões, incluindo uma opção
+  segura para a CLI de equipamentos
 - **Servidores locais** TFTP, FTP/FTPS e HTTP para trocar arquivos com equipamentos, Iperf (iperf3)
   para medir banda, SSH/SFTP, Telnet, NFS somente leitura e VNC (experimentais) e um agendador
   de comandos (cron)
@@ -129,7 +131,7 @@ A barra superior tem só o que se usa toda hora: **+ Nova sessão** e **Ferramen
 - **Arquivo**: nova sessão, nova pasta, abrir/recarregar o arquivo de sessões, chave SSH padrão, **Importar** e
   **Exportar** (sessões, sites de VPN ou backup completo) e sair.
 - **Sessão**: conectar, janela externa, Wake-on-LAN, editar e excluir a sessão selecionada.
-- **Ferramentas**: terminal local, ferramentas de rede, servidores, VPN e agente.
+- **Ferramentas**: terminal local, ferramentas de rede, gerador de senhas, servidores, VPN e agente.
 - **Exibir**: mostrar/ocultar a barra lateral, zoom (Ctrl + / Ctrl - / Ctrl 0) e tela cheia (F11).
 - **Ajuda**: ajuda (F1), verificar atualizações, página do projeto e sobre.
 
@@ -195,6 +197,12 @@ No menu **Ferramentas** (cada uma abre numa aba; o host da sessão selecionada v
   e protocolo em todas as placas de rede, mostra o tamanho capturado ao vivo e converte para
   `.pcapng` ao parar. O pktmon exige administrador: o Windows pede confirmação (UAC) a cada
   captura, só para ela (o app continua sem privilégios).
+- **Gerador de senhas** — comprimento (4 a 128), quantidade (até 100), maiúsculas, minúsculas,
+  números e símbolos (o conjunto é editável), sem caracteres ambíguos (`0 O o 1 l I |`), exclusão
+  de caracteres à escolha e ao menos um de cada tipo marcado. **Segura para CLI de equipamento**
+  tira `?` (abre a ajuda do Cisco IOS), aspas, `` ` ``, `\` e espaço. Mostra a força (entropia em
+  bits) e copia uma senha ou todas. O sorteio usa o gerador criptográfico do sistema; as senhas
+  não são gravadas, só as opções ficam lembradas.
 
 Nenhuma ferramenta exige rodar o app como administrador (a captura usa o Npcap no modo padrão,
 sem a opção "restringir a administradores"; o modo pktmon pede a elevação só durante a captura).
