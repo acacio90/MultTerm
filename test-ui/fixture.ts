@@ -47,7 +47,7 @@ export async function launchApp(sessionsYaml: string, extraEnv: Record<string, s
   const app = await electron.launch({
     // Linux sem chaveiro (Xvfb, CI): o safeStorage cifra com a chave fixa do Chromium.
     args: WIN ? ['.'] : ['.', '--password-store=basic'],
-    env: { ...env, ...(WIN ? {} : { SHELL: '/bin/sh' }), MULTTERM_SESSIONS: sessionsFile, MULTTERM_USER_DATA: join(dir, 'userdata'), MULTTERM_UPDATE_URL: '', MULTTERM_TEST_PLAINTEXT_SECRETS: '1', ...extraEnv },
+    env: { ...env, ...(WIN ? {} : { SHELL: '/bin/sh' }), MULTTERM_SESSIONS: sessionsFile, MULTTERM_USER_DATA: join(dir, 'userdata'), MULTTERM_UPDATE_URL: '', MULTTERM_TEST_PLAINTEXT_SECRETS: '1', MULTTERM_LANG: 'pt-BR', ...extraEnv },
   });
   const page = await app.firstWindow();
   expect(await app.evaluate(({ app: a }) => a.getPath('userData'))).toBe(join(dir, 'userdata'));

@@ -1,4 +1,5 @@
 import { app, Menu, type MenuItemConstructorOptions } from 'electron';
+import { LANGUAGES, type Lang, type Translate } from '../i18n/index.ts';
 
 /*
  * Menu do topo da janela. Cada item manda um comando para a janela principal, que reaproveita
@@ -20,109 +21,121 @@ export interface MenuActions {
   send: (command: MenuCommand) => void;
   openProject: () => void;
   about: () => void;
+  /** Idioma em uso e troca pelo menu Exibir → Idioma. */
+  lang: Lang;
+  t: Translate;
+  setLanguage: (lang: Lang) => void;
 }
 
-export function buildAppMenu({ send, openProject, about }: MenuActions): Menu {
+export function buildAppMenu({ send, openProject, about, lang, t, setLanguage }: MenuActions): Menu {
   const cmd = (id: MenuCommand, label: string, extra: Partial<MenuItemConstructorOptions> = {}): MenuItemConstructorOptions =>
     ({ id, label, click: () => send(id), ...extra });
   const sep: MenuItemConstructorOptions = { type: 'separator' };
 
   const template: MenuItemConstructorOptions[] = [
     {
-      label: '&Arquivo',
+      label: t('menu.file'),
       submenu: [
-        cmd('new-session', 'Nova sessão'),
-        cmd('new-folder', 'Nova pasta…'),
+        cmd('new-session', t('menu.file.newSession')),
+        cmd('new-folder', t('menu.file.newFolder')),
         sep,
-        cmd('open-file', 'Abrir arquivo de sessões…'),
-        cmd('reload', 'Recarregar sessões do arquivo'),
-        cmd('default-key', 'Chave SSH padrão…'),
+        cmd('open-file', t('menu.file.openFile')),
+        cmd('reload', t('menu.file.reload')),
+        cmd('default-key', t('menu.file.defaultKey')),
         sep,
         {
-          label: 'Importar',
+          label: t('menu.file.import'),
           submenu: [
-            cmd('import-sessions', 'Sessões (YAML ou inventário INI)…'),
-            cmd('import-zabbix', 'Hosts do Zabbix…'),
-            cmd('zabbix-sync', 'Sincronizar com o Zabbix'),
-            cmd('import-vpn', 'Site de VPN (.vpn)…'),
+            cmd('import-sessions', t('menu.file.import.sessions')),
+            cmd('import-zabbix', t('menu.file.import.zabbix')),
+            cmd('zabbix-sync', t('menu.file.import.zabbixSync')),
+            cmd('import-vpn', t('menu.file.import.vpn')),
             sep,
-            cmd('import-backup', 'Backup completo…'),
+            cmd('import-backup', t('menu.file.import.backup')),
           ],
         },
         {
-          label: 'Exportar',
+          label: t('menu.file.export'),
           submenu: [
-            cmd('export-sessions', 'Sessões…'),
-            cmd('export-vpn', 'Sites de VPN…'),
+            cmd('export-sessions', t('menu.file.export.sessions')),
+            cmd('export-vpn', t('menu.file.export.vpn')),
             sep,
-            cmd('export-backup', 'Backup completo…'),
+            cmd('export-backup', t('menu.file.export.backup')),
           ],
         },
         sep,
         // No Linux o papel "quit" traz Ctrl+Q, que o terminal usa (nano, emacs, XON): só no menu.
-        { role: 'quit', label: 'Sair', registerAccelerator: false },
+        { role: 'quit', label: t('menu.file.quit'), registerAccelerator: false },
       ],
     },
     {
-      label: '&Sessão',
+      label: t('menu.session'),
       submenu: [
-        cmd('connect', 'Conectar'),
-        cmd('external', 'Abrir em janela externa'),
-        cmd('wol', 'Ligar (Wake-on-LAN)'),
+        cmd('connect', t('menu.session.connect')),
+        cmd('external', t('menu.session.external')),
+        cmd('wol', t('menu.session.wol')),
         sep,
-        cmd('edit', 'Editar'),
-        cmd('delete', 'Excluir…'),
+        cmd('edit', t('menu.session.edit')),
+        cmd('delete', t('menu.session.delete')),
       ],
     },
     {
-      label: '&Ferramentas',
+      label: t('menu.tools'),
       submenu: [
         {
-          label: 'Terminal local',
+          label: t('menu.tools.localTerminal'),
           submenu: process.platform === 'win32'
-            ? [cmd('local-powershell', 'PowerShell'), cmd('local-cmd', 'Prompt de comando'), cmd('local-wsl', 'WSL')]
-            : [cmd('local-shell', 'Terminal')],
+            ? [cmd('local-powershell', t('menu.tools.local.powershell')), cmd('local-cmd', t('menu.tools.local.cmd')), cmd('local-wsl', t('menu.tools.local.wsl'))]
+            : [cmd('local-shell', t('menu.tools.local.shell'))],
         },
         sep,
-        cmd('ping', 'Ping…'),
-        cmd('traceroute', 'Traceroute…'),
-        cmd('dns', 'Consulta DNS'),
-        cmd('snmp', 'Consulta SNMP'),
+        cmd('ping', t('menu.tools.ping')),
+        cmd('traceroute', t('menu.tools.traceroute')),
+        cmd('dns', t('menu.tools.dns')),
+        cmd('snmp', t('menu.tools.snmp')),
         sep,
-        cmd('portscan', 'Scanner de portas'),
-        cmd('netscan', 'Scanner de rede'),
-        cmd('localports', 'Portas abertas locais'),
-        cmd('capture', 'Captura de pacotes'),
-        cmd('wol-tool', 'Wake-on-LAN'),
+        cmd('portscan', t('menu.tools.portscan')),
+        cmd('netscan', t('menu.tools.netscan')),
+        cmd('localports', t('menu.tools.localports')),
+        cmd('capture', t('menu.tools.capture')),
+        cmd('wol-tool', t('menu.tools.wol')),
         sep,
-        cmd('passwords', 'Gerador de senhas'),
+        cmd('passwords', t('menu.tools.passwords')),
         sep,
-        cmd('servers', 'Servidores (TFTP, HTTP…)'),
-        cmd('vpn', 'VPN'),
-        cmd('agent', 'Agente MCP'),
+        cmd('servers', t('menu.tools.servers')),
+        cmd('vpn', t('menu.tools.vpn')),
+        cmd('agent', t('menu.tools.agent')),
       ],
     },
     {
-      label: '&Exibir',
+      label: t('menu.view'),
       submenu: [
-        cmd('toggle-sidebar', 'Mostrar/ocultar a barra lateral'),
+        cmd('toggle-sidebar', t('menu.view.sidebar')),
         sep,
-        { role: 'zoomIn', label: 'Aumentar o zoom' },
-        { role: 'zoomOut', label: 'Diminuir o zoom' },
-        { role: 'resetZoom', label: 'Zoom normal' },
+        { role: 'zoomIn', label: t('menu.view.zoomIn') },
+        { role: 'zoomOut', label: t('menu.view.zoomOut') },
+        { role: 'resetZoom', label: t('menu.view.resetZoom') },
         sep,
-        { role: 'togglefullscreen', label: 'Tela cheia' },
-        ...(app.isPackaged ? [] : [sep, { role: 'toggleDevTools', label: 'Ferramentas do desenvolvedor' } as MenuItemConstructorOptions]),
+        { role: 'togglefullscreen', label: t('menu.view.fullscreen') },
+        sep,
+        {
+          label: t('menu.view.language'),
+          // Nome de cada idioma no próprio idioma, para achar o seu mesmo sem ler o atual.
+          submenu: LANGUAGES.map((l) => ({
+            id: `lang-${l.id}`, label: l.name, type: 'radio' as const, checked: l.id === lang, click: () => setLanguage(l.id),
+          })),
+        },
+        ...(app.isPackaged ? [] : [sep, { role: 'toggleDevTools', label: t('menu.view.devTools') } as MenuItemConstructorOptions]),
       ],
     },
     {
-      label: 'Aj&uda',
+      label: t('menu.help'),
       submenu: [
-        cmd('help', 'Ajuda', { accelerator: 'F1', registerAccelerator: false }),
-        cmd('check-updates', 'Verificar atualizações'),
+        cmd('help', t('menu.help.help'), { accelerator: 'F1', registerAccelerator: false }),
+        cmd('check-updates', t('menu.help.checkUpdates')),
         sep,
-        { id: 'project', label: 'Página do projeto', click: openProject },
-        { id: 'about', label: 'Sobre o MultTerm', click: about },
+        { id: 'project', label: t('menu.help.project'), click: openProject },
+        { id: 'about', label: t('menu.help.about'), click: about },
       ],
     },
   ];

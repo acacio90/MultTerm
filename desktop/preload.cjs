@@ -13,6 +13,9 @@ ipcRenderer.on('menu:command', (_e, command) => (menuCb ? menuCb(command) : menu
 contextBridge.exposeInMainWorld('multterm', {
   // Sistema (win32, linux): a interface mostra só o que existe nele.
   platform: process.platform,
+  // Idioma (#143): dicionário do idioma atual e do português (base); troca avisada por evento.
+  i18n: ipcRenderer.sendSync('i18n:get'),
+  onLanguageChanged: (cb) => ipcRenderer.on('i18n:changed', (_e, payload) => cb(payload)),
   load: () => ipcRenderer.invoke('sessions:load'),
   save: (sessions) => ipcRenderer.invoke('sessions:save', sessions),
   chooseFile: () => ipcRenderer.invoke('sessions:choose-file'),

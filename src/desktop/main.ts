@@ -37,6 +37,7 @@ import { which } from '../which.ts';
 import { wintunDllPath } from './native-vpn.ts';
 import { HELPER_FLAG, runVpnHelper } from '../vpn/helper.ts';
 import { readImportFile } from '../sessions/import.ts';
+import { MESSAGES, DEFAULT_LANG, resolveLang, translator, type Lang } from '../i18n/index.ts';
 import { sshTextStream } from '../sessions/ssh-text.ts';
 import {
   exportFileName, loadSessionDefaults, loadSessionFile, mergeSessions, saveSessionFile, sessionsInFolder, validateDefaults, validateSessions, withDefaults,
@@ -74,16 +75,40 @@ const appRoot = app.getAppPath();
 const configPath = () => join(app.getPath('userData'), 'config.json');
 let sessionsPath = '';
 
+/** config.json: arquivo de sessões escolhido e idioma. */
+interface AppConfig {
+  sessionsFile?: unknown;
+  language?: unknown;
+}
+
+async function readAppConfig(): Promise<AppConfig> {
+  try {
+    const config = JSON.parse(await readFile(configPath(), 'utf8')) as unknown;
+    return typeof config === 'object' && config !== null ? config as AppConfig : {};
+  } catch {
+    return {}; // sem config: valem os padrões
+  }
+}
+
+/** Grava só os campos de `patch`, mantendo os outros. */
+async function updateAppConfig(patch: AppConfig): Promise<void> {
+  const config = { ...(await readAppConfig()), ...patch };
+  await mkdir(app.getPath('userData'), { recursive: true });
+  await writeFile(configPath(), JSON.stringify(config, null, 2), 'utf8');
+}
+
 async function resolveSessionsPath(): Promise<string> {
   if (process.env.MULTTERM_SESSIONS) return resolve(process.env.MULTTERM_SESSIONS);
-  try {
-    const config = JSON.parse(await readFile(configPath(), 'utf8')) as { sessionsFile?: unknown };
-    if (typeof config.sessionsFile === 'string') return config.sessionsFile;
-  } catch {
-    // sem config: usa o padrão
-  }
+  const config = await readAppConfig();
+  if (typeof config.sessionsFile === 'string') return config.sessionsFile;
   return join(app.getPath('userData'), 'sessions.yaml');
 }
+
+// Idioma (#143): o escolhido em Exibir → Idioma; sem escolha, o do sistema. MULTTERM_LANG faz
+// o papel do idioma do sistema (os testes fixam o português).
+let lang: Lang = DEFAULT_LANG;
+let t = translator(lang);
+const i18nPayload = () => ({ lang, messages: MESSAGES[lang], fallback: MESSAGES[DEFAULT_LANG] });
 
 /**
  * Algoritmos que o ssh local suporta ("ssh -Q"), consultados uma vez: sessões com "algoritmos
@@ -163,8 +188,7 @@ function registerIpc(): void {
     });
     if (result.canceled || !result.filePaths[0]) return null;
     sessionsPath = result.filePaths[0];
-    await mkdir(app.getPath('userData'), { recursive: true });
-    await writeFile(configPath(), JSON.stringify({ sessionsFile: sessionsPath }, null, 2), 'utf8');
+    await updateAppConfig({ sessionsFile: sessionsPath });
     return snapshot();
   });
 
@@ -532,6 +556,48 @@ function registerDetachIpc() {
 const vpnHelper = process.argv.includes(HELPER_FLAG);
 if (vpnHelper) void runVpnHelper(process.argv, wintunDllPath(), (code) => app.exit(code));
 
+/** Monta o menu do topo no idioma atual (de novo a cada troca de idioma). */
+function setAppMenu(): void {
+  Menu.setApplicationMenu(buildAppMenu({
+    lang,
+    t,
+    setLanguage: (next) => void setLanguage(next),
+    // Os comandos agem na janela principal (abre de novo se só restaram janelas destacadas).
+    send: async (command) => {
+      const target = mainWindow && !mainWindow.isDestroyed() ? mainWindow : await createWindow();
+      if (target.isMinimized()) target.restore();
+      target.focus();
+      target.webContents.send('menu:command', command);
+    },
+    openProject: () => void shell.openExternal(REPO_URL),
+    about: () => {
+      const parent = BrowserWindow.getFocusedWindow() ?? mainWindow;
+      const opts = {
+        type: 'info' as const,
+        title: t('menu.help.about'),
+        message: `MultTerm ${app.getVersion()}`,
+        detail: `${t('about.detail')}\n\n${t('about.license')}\n${REPO_URL}\n\n` +
+          `Electron ${process.versions.electron} · Chromium ${process.versions.chrome} · Node ${process.versions.node}`,
+        buttons: [t('about.ok'), t('about.project')],
+        defaultId: 0,
+        noLink: true,
+      };
+      void (parent ? dialog.showMessageBox(parent, opts) : dialog.showMessageBox(opts)).then((r) => {
+        if (r.response === 1) void shell.openExternal(REPO_URL);
+      });
+    },
+  }));
+}
+
+/** Troca o idioma: grava a escolha, refaz o menu e avisa todas as janelas (sem recarregá-las). */
+async function setLanguage(next: Lang): Promise<void> {
+  lang = next;
+  t = translator(lang);
+  setAppMenu();
+  for (const win of BrowserWindow.getAllWindows()) win.webContents.send('i18n:changed', i18nPayload());
+  await updateAppConfig({ language: lang }).catch((err: unknown) => console.error('[multterm] não foi possível gravar o idioma:', err));
+}
+
 if (!vpnHelper) app.whenReady().then(async () => {
   // Testes no Linux sem chaveiro (Xvfb, CI, com --password-store=basic): aceita a cifra com a chave
   // fixa do Chromium. Só fora do app instalado; no uso normal, sem chaveiro o app recusa guardar senhas.
@@ -547,33 +613,12 @@ if (!vpnHelper) app.whenReady().then(async () => {
   registerDetachIpc();
   registerRdpIpc();
   registerZabbixIpc({ load: () => loadSessionFile(sessionsPath), save: (sessions) => persist(sessions) });
-  Menu.setApplicationMenu(buildAppMenu({
-    // Os comandos agem na janela principal (abre de novo se só restaram janelas destacadas).
-    send: async (command) => {
-      const target = mainWindow && !mainWindow.isDestroyed() ? mainWindow : await createWindow();
-      if (target.isMinimized()) target.restore();
-      target.focus();
-      target.webContents.send('menu:command', command);
-    },
-    openProject: () => void shell.openExternal(REPO_URL),
-    about: () => {
-      const parent = BrowserWindow.getFocusedWindow() ?? mainWindow;
-      const opts = {
-        type: 'info' as const,
-        title: 'Sobre o MultTerm',
-        message: `MultTerm ${app.getVersion()}`,
-        detail: `Gerenciador de sessões SSH/RDP com terminal em abas, VPN, servidores locais e agente MCP.\n\n` +
-          `Licença GPL-3.0. Inclui o FreeRDP (Apache 2.0) e o Wintun.\n${REPO_URL}\n\n` +
-          `Electron ${process.versions.electron} · Chromium ${process.versions.chrome} · Node ${process.versions.node}`,
-        buttons: ['OK', 'Página do projeto'],
-        defaultId: 0,
-        noLink: true,
-      };
-      void (parent ? dialog.showMessageBox(parent, opts) : dialog.showMessageBox(opts)).then((r) => {
-        if (r.response === 1) void shell.openExternal(REPO_URL);
-      });
-    },
-  }));
+  lang = resolveLang((await readAppConfig()).language, process.env.MULTTERM_LANG || app.getLocale());
+  t = translator(lang);
+  ipcMain.on('i18n:get', (e) => {
+    e.returnValue = i18nPayload();
+  });
+  setAppMenu();
   initUpdates();
   await createWindow();
   app.on('activate', () => {

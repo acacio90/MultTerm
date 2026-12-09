@@ -1,7 +1,9 @@
 import { buildToolPanel, TOOL_TITLES } from './tools.js';
+import { initI18n } from './i18n.js';
 
 // Interface: árvore de sessões + formulário de edição + abas de terminal.
 const api = window.multterm;
+initI18n(api);
 // Cliente RDP fora do app: o do Windows (mstsc) ou, no Linux, o FreeRDP numa janela própria.
 const RDP_EXTERNAL = api.platform === 'win32' ? 'cliente do Windows' : 'FreeRDP em janela própria';
 const $ = (id) => document.getElementById(id);

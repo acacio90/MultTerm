@@ -14,6 +14,9 @@ Todas as mudanças relevantes do MultTerm. O formato segue o
   aspas, `\` e espaço. Mostra a força de cada senha e tem botões para copiar uma ou todas. As
   senhas são sorteadas pelo gerador criptográfico do sistema e nunca são gravadas; só as opções
   ficam lembradas. (#138)
+- **Idioma** em **Exibir → Idioma** (Português ou English): o menu do topo e a barra de
+  ferramentas já mudam de idioma na hora, sem fechar os terminais abertos; o resto da interface
+  vem nas próximas etapas. Sem escolha, o app segue o idioma do sistema. (#143)
 
 ## [1.1.0] - 2026-11-25
 

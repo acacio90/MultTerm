@@ -10,29 +10,29 @@
 </head>
 <body>
   <header class="toolbar">
-    <button id="btn-new" type="button">+ Nova sessão</button>
+    <button id="btn-new" type="button" data-i18n="toolbar.newSession">+ Nova sessão</button>
     <div class="menu-wrap">
-      <button id="btn-tools" type="button" aria-haspopup="menu" aria-expanded="false">Ferramentas ▾</button>
+      <button id="btn-tools" type="button" aria-haspopup="menu" aria-expanded="false" data-i18n="toolbar.tools">Ferramentas ▾</button>
       <div id="tools-menu" class="menu" role="menu" hidden>
-        <button type="button" role="menuitem" data-tool="local-powershell">Terminal local: PowerShell</button>
-        <button type="button" role="menuitem" data-tool="local-cmd">Terminal local: Prompt de comando</button>
-        <button type="button" role="menuitem" data-tool="local-wsl">Terminal local: WSL</button>
-        <button type="button" role="menuitem" data-tool="local-shell">Terminal local</button>
+        <button type="button" role="menuitem" data-tool="local-powershell" data-i18n="toolbar.local.powershell">Terminal local: PowerShell</button>
+        <button type="button" role="menuitem" data-tool="local-cmd" data-i18n="toolbar.local.cmd">Terminal local: Prompt de comando</button>
+        <button type="button" role="menuitem" data-tool="local-wsl" data-i18n="toolbar.local.wsl">Terminal local: WSL</button>
+        <button type="button" role="menuitem" data-tool="local-shell" data-i18n="toolbar.local.shell">Terminal local</button>
         <hr>
-        <button type="button" role="menuitem" data-tool="ping">Ping…</button>
-        <button type="button" role="menuitem" data-tool="traceroute">Traceroute…</button>
-        <button type="button" role="menuitem" data-tool="dns">Consulta DNS</button>
-        <button type="button" role="menuitem" data-tool="snmp">Consulta SNMP</button>
+        <button type="button" role="menuitem" data-tool="ping" data-i18n="menu.tools.ping">Ping…</button>
+        <button type="button" role="menuitem" data-tool="traceroute" data-i18n="menu.tools.traceroute">Traceroute…</button>
+        <button type="button" role="menuitem" data-tool="dns" data-i18n="menu.tools.dns">Consulta DNS</button>
+        <button type="button" role="menuitem" data-tool="snmp" data-i18n="menu.tools.snmp">Consulta SNMP</button>
         <hr>
-        <button type="button" role="menuitem" data-tool="portscan">Scanner de portas</button>
-        <button type="button" role="menuitem" data-tool="netscan">Scanner de rede</button>
-        <button type="button" role="menuitem" data-tool="localports">Portas abertas locais</button>
-        <button type="button" role="menuitem" data-tool="capture">Captura de pacotes</button>
-        <button type="button" role="menuitem" data-tool="wol">Wake-on-LAN</button>
+        <button type="button" role="menuitem" data-tool="portscan" data-i18n="menu.tools.portscan">Scanner de portas</button>
+        <button type="button" role="menuitem" data-tool="netscan" data-i18n="menu.tools.netscan">Scanner de rede</button>
+        <button type="button" role="menuitem" data-tool="localports" data-i18n="menu.tools.localports">Portas abertas locais</button>
+        <button type="button" role="menuitem" data-tool="capture" data-i18n="menu.tools.capture">Captura de pacotes</button>
+        <button type="button" role="menuitem" data-tool="wol" data-i18n="menu.tools.wol">Wake-on-LAN</button>
         <hr>
-        <button type="button" role="menuitem" data-tool="passwords">Gerador de senhas</button>
+        <button type="button" role="menuitem" data-tool="passwords" data-i18n="menu.tools.passwords">Gerador de senhas</button>
         <hr>
-        <button type="button" role="menuitem" data-tool="servers">Servidores (TFTP, HTTP…)</button>
+        <button type="button" role="menuitem" data-tool="servers" data-i18n="menu.tools.servers">Servidores (TFTP, HTTP…)</button>
       </div>
     </div>
     <span class="spacer"></span>
