@@ -1,0 +1,32 @@
+name: Recurso
+description: Ideia de recurso novo ou melhoria (feature request; English is fine)
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: Pode escrever em português ou em inglês.
+  - type: textarea
+    id: problema
+    attributes:
+      label: O que você quer fazer
+      description: O problema ou a situação do dia a dia; por exemplo, "acessar o console de um switch pelo cabo USB-serial".
+    validations:
+      required: true
+  - type: textarea
+    id: proposta
+    attributes:
+      label: Proposta
+      description: Como imagina que funcione no MultTerm. Se outro programa já faz isso (PuTTY, MobaXterm, Termius…), conte como.
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: Mais informações
+      description: Prints, exemplos, o que fica de fora.
+  - type: checkboxes
+    id: ajudar
+    attributes:
+      label: Contribuição
+      options:
+        - label: Quero implementar (ou ajudar a implementar) este recurso

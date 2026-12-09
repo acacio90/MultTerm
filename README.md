@@ -15,12 +15,24 @@
 [Releases](https://github.com/acacio90/MultTerm/releases) ·
 [Changelog](CHANGELOG.md) ·
 [Issues](https://github.com/acacio90/MultTerm/issues) ·
-[Segurança](SECURITY.md)
+[Segurança](SECURITY.md) ·
+[English](README.en.md)
 
 </div>
 
 Gerenciador de sessões SSH/RDP/serial com terminal em abas.
 As sessões ficam num arquivo YAML legível e versionável, **sem limite de quantidade**.
+
+<table>
+  <tr>
+    <td><img src=".github/assets/screenshots/sessoes-terminal.png" alt="Árvore de sessões e terminal em abas"></td>
+    <td><img src=".github/assets/screenshots/sessao.png" alt="Formulário de uma sessão SSH"></td>
+  </tr>
+  <tr>
+    <td><img src=".github/assets/screenshots/snmp.png" alt="Consulta SNMP com walk da subárvore system"></td>
+    <td><img src=".github/assets/screenshots/servidores.png" alt="Servidores locais: TFTP, FTP, HTTP, SSH/SFTP, Telnet, cron, Iperf, NFS e VNC"></td>
+  </tr>
+</table>
 
 ## Funcionalidades
 
@@ -54,13 +66,13 @@ Baixe o instalador `MultTerm-setup-<versão>.exe` na página de
 usuário (não pede administrador). O instalador não é assinado: o SmartScreen avisa na
 primeira execução (*Mais informações → Executar assim mesmo*).
 
-O próprio app verifica novas versões ao abrir e em **Ajuda → Buscar atualizações**.
+O próprio app verifica novas versões ao abrir e em **Ajuda → Verificar atualizações**.
 
 ### Linux
 
 Baixe o `MultTerm-<versão>-x86_64.AppImage` (qualquer distribuição; precisa da `libfuse2`) ou o
 `MultTerm-<versão>-amd64.deb` (Debian, Ubuntu, Kali: `sudo apt install ./MultTerm-*.deb`). Os
-dois se atualizam por **Ajuda → Buscar atualizações**, como no Windows (o .deb pede a senha de
+dois se atualizam por **Ajuda → Verificar atualizações**, como no Windows (o .deb pede a senha de
 administrador para instalar a versão nova). O app usa os programas do sistema:
 
 | Para | Pacote (Debian/Ubuntu) |
