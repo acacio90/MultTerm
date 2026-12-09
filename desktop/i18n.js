@@ -2,7 +2,8 @@
 // a formatação segue as mesmas regras de src/i18n/index.ts: parâmetros "{nome}", plural pelo
 // Intl.PluralRules com { one, other } e, sem a chave no idioma, o texto em português.
 //
-// Textos fixos do HTML levam data-i18n (texto), data-i18n-title, data-i18n-placeholder ou
+// Textos fixos do HTML levam data-i18n (texto), data-i18n-html (texto com marcação simples, como
+// <strong> e <code>, só de chaves do dicionário), data-i18n-title, data-i18n-placeholder ou
 // data-i18n-aria-label com a chave; applyTranslations() os preenche e roda de novo a cada troca
 // de idioma, sem recarregar a página (o que derrubaria os terminais abertos).
 
@@ -31,8 +32,10 @@ const ATTRS = [['i18nTitle', 'title'], ['i18nPlaceholder', 'placeholder'], ['i18
 /** Preenche os elementos marcados com data-i18n* dentro de `root`. */
 export function applyTranslations(root = document) {
   document.documentElement.lang = state.lang;
-  for (const node of root.querySelectorAll('[data-i18n], [data-i18n-title], [data-i18n-placeholder], [data-i18n-aria-label]')) {
+  for (const node of root.querySelectorAll('[data-i18n], [data-i18n-html], [data-i18n-title], [data-i18n-placeholder], [data-i18n-aria-label]')) {
     if (node.dataset.i18n) node.textContent = t(node.dataset.i18n);
+    // Só texto do próprio dicionário (nunca dado do usuário) entra como HTML.
+    if (node.dataset.i18nHtml) node.innerHTML = t(node.dataset.i18nHtml);
     for (const [prop, attr] of ATTRS) if (node.dataset[prop]) node.setAttribute(attr, t(node.dataset[prop]));
   }
 }
