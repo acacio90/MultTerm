@@ -77,6 +77,7 @@ contextBridge.exposeInMainWorld('multterm', {
   dnsQuery: (name, type, server) => ipcRenderer.invoke('tools:dns', name, type, server),
   snmp: (id, req) => ipcRenderer.invoke('tools:snmp', id, req),
   wol: (req) => ipcRenderer.invoke('tools:wol', req),
+  generatePasswords: (opts) => ipcRenderer.invoke('tools:passwords', opts),
   captureInfo: () => ipcRenderer.invoke('capture:info'),
   captureStart: (id, req) => ipcRenderer.invoke('capture:start', id, req),
   captureOpen: (file) => ipcRenderer.invoke('capture:open', file),

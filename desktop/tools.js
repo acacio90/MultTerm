@@ -1423,7 +1423,126 @@ function localPortsPanel(ctx, tab) {
   };
 }
 
-const PANELS = { portscan: portScanPanel, netscan: netScanPanel, dns: dnsPanel, snmp: snmpPanel, localports: localPortsPanel, wol: wolPanel, capture: capturePanel, vpn: vpnPanel, servers: serversPanel, agent: agentPanel };
+// ---------- gerador de senhas ----------
+
+const PASSWORD_DEFAULTS = {
+  length: 16, upper: true, lower: true, digits: true, symbols: true, symbolSet: '!@#$%&*()-_=+[]{};:,.<>/?~^',
+  excludeAmbiguous: false, exclude: '', cliSafe: false, requireEach: true, count: 1,
+};
+const PASSWORD_PREFS = 'passwordOptions';
+
+function loadPasswordPrefs() {
+  try {
+    return { ...PASSWORD_DEFAULTS, ...JSON.parse(localStorage.getItem(PASSWORD_PREFS) ?? '{}') };
+  } catch {
+    return { ...PASSWORD_DEFAULTS };
+  }
+}
+
+function passwordPanel(ctx) {
+  const prefs = loadPasswordPrefs();
+  const number = (name, min, max) => el('input', { name, type: 'number', min, max, value: prefs[name], required: true });
+  const text = (name, placeholder) => el('input', { name, value: prefs[name], placeholder, autocomplete: 'off', spellcheck: false });
+  const check = (name, label) => {
+    const input = el('input', { name, type: 'checkbox', checked: prefs[name] });
+    return { input, node: el('label', { className: 'check' }, input, label) };
+  };
+
+  const length = number('length', 4, 128);
+  const count = number('count', 1, 100);
+  const symbolSet = text('symbolSet', 'símbolos usados');
+  const exclude = text('exclude', 'ex.: %&');
+  const boxes = {
+    upper: check('upper', 'Maiúsculas (A-Z)'),
+    lower: check('lower', 'Minúsculas (a-z)'),
+    digits: check('digits', 'Números (0-9)'),
+    symbols: check('symbols', 'Símbolos'),
+    excludeAmbiguous: check('excludeAmbiguous', 'Sem ambíguos (0 O o 1 l I |)'),
+    cliSafe: check('cliSafe', 'Segura para CLI de equipamento (sem ? aspas ` \\ e espaço)'),
+    requireEach: check('requireEach', 'Ao menos um de cada tipo'),
+  };
+  const run = el('button', { type: 'submit', className: 'primary', textContent: 'Gerar' });
+  const copyAll = el('button', { type: 'button', textContent: 'Copiar todas', disabled: true });
+  const reset = el('button', { type: 'button', textContent: 'Restaurar padrões' });
+  const status = statusLine();
+  const meter = el('p', { className: 'password-strength' });
+  const list = el('ol', { className: 'password-list' });
+  let current = [];
+
+  const form = el('form', { className: 'tool-form password-form' },
+    field('Comprimento', length), field('Quantidade', count),
+    el('div', { className: 'password-checks' }, boxes.upper.node, boxes.lower.node, boxes.digits.node, boxes.symbols.node),
+    field('Símbolos usados', symbolSet), field('Excluir caracteres', exclude),
+    el('div', { className: 'password-checks' }, boxes.excludeAmbiguous.node, boxes.cliSafe.node, boxes.requireEach.node),
+    el('div', { className: 'actions' }, run, copyAll, reset),
+  );
+
+  const options = () => ({
+    length: length.value, count: count.value, symbolSet: symbolSet.value, exclude: exclude.value,
+    ...Object.fromEntries(Object.entries(boxes).map(([k, b]) => [k, b.input.checked])),
+  });
+
+  async function copy(textToCopy, what) {
+    try {
+      await ctx.api.clipboardWrite(textToCopy);
+      status.textContent = `${what} copiada(s) para a área de transferência.`;
+    } catch (err) {
+      status.textContent = ctx.cleanError(err);
+    }
+  }
+
+  async function generate() {
+    symbolSet.disabled = !boxes.symbols.input.checked;
+    const opts = options();
+    try {
+      const r = await ctx.api.generatePasswords(opts);
+      // Só as opções ficam lembradas; as senhas, nunca.
+      localStorage.setItem(PASSWORD_PREFS, JSON.stringify({ ...opts, length: Number(opts.length), count: Number(opts.count) }));
+      current = r.passwords;
+      list.replaceChildren(...r.passwords.map((pw) => {
+        const btn = el('button', { type: 'button', textContent: 'Copiar' });
+        btn.addEventListener('click', () => copy(pw, 'Senha'));
+        return el('li', {}, el('code', { className: 'password', textContent: pw }), btn);
+      }));
+      meter.className = `password-strength strength-${r.strength.replace(' ', '-').normalize('NFD').replace(/[̀-ͯ]/g, '')}`;
+      meter.textContent = `Força: ${r.strength} (≈ ${Math.round(r.entropy)} bits, conjunto de ${r.poolSize} caracteres)`;
+      status.textContent = '';
+    } catch (err) {
+      current = [];
+      list.replaceChildren();
+      meter.textContent = '';
+      status.textContent = ctx.cleanError(err);
+    }
+    copyAll.disabled = current.length < 2;
+  }
+
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    void generate();
+  });
+  // Mudou uma opção: gera de novo (só quando os números são válidos, para não brigar com a digitação).
+  form.addEventListener('change', () => {
+    if (form.checkValidity()) void generate();
+  });
+  copyAll.addEventListener('click', () => copy(current.join('\n'), `${current.length} senhas`));
+  reset.addEventListener('click', () => {
+    length.value = PASSWORD_DEFAULTS.length;
+    count.value = PASSWORD_DEFAULTS.count;
+    symbolSet.value = PASSWORD_DEFAULTS.symbolSet;
+    exclude.value = PASSWORD_DEFAULTS.exclude;
+    for (const [k, b] of Object.entries(boxes)) b.input.checked = PASSWORD_DEFAULTS[k];
+    void generate();
+  });
+  void generate();
+
+  const hint = el('p', {
+    className: 'muted',
+    textContent: 'As senhas são sorteadas pelo gerador criptográfico do sistema e não são gravadas em lugar nenhum; só as opções ficam lembradas.',
+  });
+  return { title: 'Gerador de senhas', content: [form, meter, list, status, hint], focus: () => length.focus() };
+}
+
+const PANELS = { portscan: portScanPanel, netscan: netScanPanel, dns: dnsPanel, snmp: snmpPanel, localports: localPortsPanel, wol: wolPanel, passwords: passwordPanel, capture: capturePanel, vpn: vpnPanel, servers: serversPanel, agent: agentPanel };
 
 /** Cria o painel da ferramenta `kind` dentro de `tab.panel`; devolve os ganchos da aba. */
 export function buildToolPanel(kind, ctx, tab) {
@@ -1434,4 +1553,4 @@ export function buildToolPanel(kind, ctx, tab) {
   return p;
 }
 
-export const TOOL_TITLES = { portscan: 'Scanner de portas', netscan: 'Scanner de rede', dns: 'Consulta DNS', snmp: 'Consulta SNMP', localports: 'Portas locais', wol: 'Wake-on-LAN', capture: 'Captura de pacotes', vpn: 'VPN', servers: 'Servidores', agent: 'Agente' };
+export const TOOL_TITLES = { portscan: 'Scanner de portas', netscan: 'Scanner de rede', dns: 'Consulta DNS', snmp: 'Consulta SNMP', localports: 'Portas locais', wol: 'Wake-on-LAN', passwords: 'Gerador de senhas', capture: 'Captura de pacotes', vpn: 'VPN', servers: 'Servidores', agent: 'Agente' };
