@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { createServer, type AddressInfo } from 'node:net';
 import { clickMenu, launchApp, type LaunchedApp } from './fixture.ts';
 
 const SESSIONS = 'version: 1\nsessions:\n  - {name: web-01, host: 127.0.0.1}\n';
@@ -94,4 +95,49 @@ test('em inglês: formulário, rodapé, menus de contexto, diálogos e ajuda', a
   await clickMenu(ctx.app, 'help');
   await expect(page.locator('#help h3').first()).toHaveText('Updates');
   await expect(page.locator('#help li').first()).toContainText('Double-click');
+});
+
+test('ferramentas: textos em inglês e troca de idioma com o painel aberto', async () => {
+  ctx = await launchApp(SESSIONS, { MULTTERM_LANG: 'en-US' });
+  const { page } = ctx;
+  const server = createServer((s) => s.end());
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address() as AddressInfo;
+  try {
+    await page.click('#btn-tools');
+    await page.click('#tools-menu [data-tool="portscan"]');
+    const panel = page.locator('.tool-panel:not([hidden])');
+    await expect(page.locator('#tabs .tab.active .title')).toHaveText('Port scanner');
+    await expect(panel.locator('h2')).toHaveText('Port scanner');
+    await expect(panel.locator('.tool-form label').first()).toHaveText('Host or IP');
+    await expect(panel.locator('button[type=submit]')).toHaveText('Scan');
+    await expect(panel.locator('table.results th')).toHaveText(['Port', 'Service', 'State']);
+
+    await panel.locator('[name=host]').fill('127.0.0.1');
+    await panel.locator('[name=ports]').fill(`${port}`);
+    await panel.locator('[name=timeout]').fill('8000');
+    await panel.locator('button[type=submit]').click();
+    await expect(panel.locator('.tool-status')).toHaveText('Done: 1 open, 0 closed, 0 filtered.');
+    await expect(panel.locator('table.results tbody tr')).toHaveText([new RegExp(`^${port}.*open$`)]);
+
+    // Trocar o idioma traduz os textos fixos sem perder o resultado.
+    await clickMenu(ctx.app, 'lang-pt-BR');
+    await expect(page.locator('#tabs .tab.active .title')).toHaveText('Scanner de portas');
+    await expect(panel.locator('h2')).toHaveText('Scanner de portas');
+    await expect(panel.locator('button[type=submit]')).toHaveText('Escanear');
+    await expect(panel.locator('table.results th')).toHaveText(['Porta', 'Serviço', 'Estado']);
+    await expect(panel.locator('table.results tbody tr')).toHaveCount(1);
+  } finally {
+    server.close();
+  }
+
+  // Gerador de senhas: rótulos e medidor de força.
+  await page.click('#btn-tools');
+  await page.click('#tools-menu [data-tool="passwords"]');
+  await clickMenu(ctx.app, 'lang-en');
+  const pw = page.locator('.tool-panel:not([hidden])');
+  await expect(pw.locator('h2')).toHaveText('Password generator');
+  await expect(pw.locator('label.check').first()).toContainText('Uppercase (A-Z)');
+  await pw.locator('button[type=submit]').click();
+  await expect(pw.locator('.password-strength')).toContainText(/^Strength: (weak|fair|strong|very strong) \(≈ \d+ bits, set of \d+ characters\)$/);
 });

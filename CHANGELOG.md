@@ -16,8 +16,9 @@ Todas as mudanças relevantes do MultTerm. O formato segue o
   ficam lembradas. (#138)
 - **Idioma** em **Exibir → Idioma** (Português ou English): o menu do topo, a barra, a árvore
   de sessões, o formulário da sessão, os diálogos, os menus de contexto, as abas, as mensagens e
-  a ajuda mudam de idioma na hora, sem fechar os terminais abertos; as ferramentas e as mensagens
-  de erro vêm nas próximas etapas. Sem escolha, o app segue o idioma do sistema. (#143)
+  a ajuda, além das ferramentas (scanners, SNMP, DNS, captura, VPN, servidores, agente, Wake-on-LAN,
+  portas locais e gerador de senhas), mudam de idioma na hora, sem fechar os terminais abertos nem
+  perder resultados; as mensagens de erro vêm na próxima etapa. Sem escolha, o app segue o idioma do sistema. (#143)
 
 ## [1.1.0] - 2026-11-25
 
